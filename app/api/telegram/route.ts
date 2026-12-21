@@ -16,7 +16,9 @@ async function onMessage(text: string, from: number, chat: number, host: string)
   const shop = [{ text: "🛍 Do'konni ochish", web_app: { url: site(host) } }], manage = [{ text: "🔐 Boshqaruvni ochish", web_app: { url: `${site(host)}/?panel=1` } }];
   const keys = (...rows: Buttons["reply_markup"]["inline_keyboard"]): Buttons => ({ reply_markup: { inline_keyboard: rows } });
   const [first = "", arg = ""] = text.trim().split(/\s+/);
-  const cmd = first.startsWith("/") ? first.split("@")[0].toLowerCase() : "";
+  const word = first.split("@")[0].toLowerCase();
+  // "admin" and "hisobot" work without the slash too; "parol" does not, because it resets the passwords.
+  const cmd = word.startsWith("/") ? word : ["admin", "hisobot"].includes(word) ? `/${word}` : "";
   // Only what happened is logged, never the text: people sometimes type passwords into the chat.
   const note = (what: string) => console.info("bot:", cmd || "text", what);
 
