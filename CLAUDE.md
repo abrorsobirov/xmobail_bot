@@ -1,0 +1,49 @@
+# xmobail
+
+Telegram mini app for a phone and accessories shop in Russia (prices in rubles). The owner, Abror, writes Uzbek and does not program: explain anything they must do step by step, in simple Uzbek.
+
+- Vercel project name: **xmobail**
+- Stack: Next.js (App Router), Postgres (Neon, through the Vercel Marketplace), Telegram Bot API. No other services.
+
+## Deploy
+
+1. `npm run typecheck`, then `npm run local` and check the change in a browser.
+2. Commit and push.
+3. Deploy to production from the repository root:
+
+   ```
+   npx vercel deploy --prod --yes --token "$VERCEL_TOKEN"
+   ```
+
+   In a fresh clone run `npx vercel link --yes --project xmobail --token "$VERCEL_TOKEN"` first, otherwise a new project is created.
+4. Open the production address and check that the shop loads.
+
+There is no automatic deploy from GitHub. Never commit tokens or write them in this file.
+
+## Settings kept in Vercel (Production)
+
+| Name | What it is |
+| --- | --- |
+| `BOT_TOKEN` | Bot token from @BotFather |
+| `ADMIN_IDS` | The owner's numeric Telegram id, comma-separated if several |
+| `WEBHOOK_SECRET` | Random string; Telegram sends it with every update |
+| `CRON_SECRET` | Random string; Vercel sends it with the daily report job |
+| `DATABASE_URL` | Set by the Neon integration |
+
+A changed value takes effect only after a new deploy. After changing `BOT_TOKEN`, deploy, then set the webhook again:
+`setWebhook` with `url=https://<production address>/api/telegram`, `secret_token=$WEBHOOK_SECRET`, `allowed_updates=["message","callback_query"]`.
+
+## Run without any keys
+
+`npm run local` starts an in-memory Postgres, a stand-in for the Telegram API (messages are printed) and `next dev` on port 3000, signed in as the owner. Data disappears when it stops.
+
+## Rules that are easy to break
+
+- Identity photos (face, passport, registration, migration card) are never stored: `app/api/orders/route.ts` sends them to staff in Telegram and forgets them.
+- Documents and the face are live camera only. The Amina screenshot is the only picture taken from the gallery.
+- Installments: 50% up front, the rest in 3 monthly payments (`plan` in `lib/shared.ts`). The debt is written when staff record the 50%, not on approval.
+- `Rozilik` and other staff actions go through `lib/flow.ts` from both the bot and the panel; each checks the current status, so a repeated tap does nothing.
+- Stock and reports are for the admin only; cashiers see orders and debts.
+- Tables are created on first use in `lib/db.ts` with `create table if not exists`; a changed column needs its own `alter table`.
+- IMEI model names come from `data/tac.tsv.gz` (rebuild with `scripts/build-tac.py`); names the owner types are remembered in `tac_names` and win.
+- Bot commands: `/start`, `/admin` (panel), `/hisobot` (today's report, admin), `/parol` (owner resets both panel passwords).

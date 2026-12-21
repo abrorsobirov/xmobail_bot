@@ -1,0 +1,91 @@
+"use client";
+import { createContext, useContext, useEffect, useId } from "react";
+import type { Category, OrderItem, PayType, Product, Settings } from "@/lib/shared";
+import { money, plan } from "@/lib/shared";
+import type { Lang, T } from "@/lib/i18n";
+import { wa } from "@/lib/client";
+
+export type Cart = Record<number, number>;
+export type Ctx = {
+  t: T; lang: Lang; settings: Settings; products: Product[]; pay: PayType; setPay: (p: PayType) => void;
+  cart: Cart; setQty: (id: number, n: number) => void; clearCart: () => void; toast: (s: string) => void;
+  reload: () => Promise<void>; user: { first_name: string; last_name: string };
+};
+export const AppCtx = createContext<Ctx>(null as unknown as Ctx);
+export const useApp = () => useContext(AppCtx);
+export const priceOf = (p: Product, pay: PayType) => (pay === "cash" ? p.price_cash : p.price_installment);
+export const itemsText = (items: OrderItem[]) => items.map((i) => (i.qty > 1 ? `${i.name} × ${i.qty}` : i.name)).join(", ");
+
+/** Shows Telegram's own back button while mounted. */
+export function useBack(fn: () => void) {
+  useEffect(() => {
+    const b = wa()?.BackButton;
+    if (!b) return;
+    b.onClick(fn); b.show();
+    return () => { b.offClick(fn); b.hide(); };
+  }, [fn]);
+}
+
+const ART: Record<Category, React.ReactNode> = {
+  phones: <><rect x="28" y="8" width="44" height="84" rx="9" fill="var(--ink)" /><rect x="31.500" y="11.500" width="37" height="77" rx="6" fill="var(--acc)" /><circle cx="50" cy="17" r="2" fill="var(--ink)" /><path d="M31.500 66 68.500 44v38.500a6 6 0 0 1-6 6h-25a6 6 0 0 1-6-6z" fill="var(--on)" opacity=".16" /></>,
+  headphones: <><path d="M18 58V50a32 32 0 0 1 64 0v8" fill="none" stroke="var(--ink)" strokeWidth="7" /><rect x="12" y="52" width="19" height="33" rx="9" fill="var(--acc)" /><rect x="69" y="52" width="19" height="33" rx="9" fill="var(--acc)" /></>,
+  chargers: <><path d="M40 12v16M60 12v16" stroke="var(--ink)" strokeWidth="6" strokeLinecap="round" /><rect x="26" y="26" width="48" height="42" rx="11" fill="var(--acc)" /><path d="M50 68v8c0 9 14 5 14 14" fill="none" stroke="var(--ink)" strokeWidth="5" strokeLinecap="round" /><path d="m53 34-9 14h11l-7 12" fill="none" stroke="var(--on)" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" /></>,
+  powerbanks: <><rect x="24" y="12" width="52" height="76" rx="12" fill="var(--ink)" /><rect x="33" y="22" width="34" height="9" rx="4" fill="var(--card)" opacity=".35" /><path d="M54 40 40 60h11l-5 16 15-21H50z" fill="var(--acc)" /></>,
+  cases: <><rect x="25" y="8" width="50" height="84" rx="12" fill="var(--acc)" /><rect x="31" y="15" width="24" height="25" rx="8" fill="var(--ink)" /><circle cx="39" cy="23" r="4" fill="var(--card)" /><circle cx="47" cy="32" r="4" fill="var(--card)" /><circle cx="50" cy="62" r="12" fill="none" stroke="var(--on)" strokeWidth="2.500" opacity=".5" /></>,
+  watches: <><path d="M37 30 40 8h20l3 22M37 70l3 22h20l3-22" fill="var(--acc)" /><rect x="26" y="26" width="48" height="48" rx="14" fill="var(--ink)" /><path d="M50 38v13l8 5" fill="none" stroke="var(--card)" strokeWidth="4" strokeLinecap="round" /></>,
+};
+export function Pic({ p, i = 0 }: { p?: Product; i?: number }) {
+  return (
+    <div className="pic">
+      {p?.images[i] ? <img src={`/api/img/${p.images[i]}`} alt={p.name} loading="lazy" />
+        : <svg viewBox="0 0 100 100" aria-hidden>{ART[p?.category ?? "phones"]}</svg>}
+    </div>
+  );
+}
+
+export function PlanCard({ total }: { total: number }) {
+  const { t, settings } = useApp();
+  const p = plan(total);
+  const m = (n: number) => money(n, settings.currency);
+  return (
+    <div className="card stack">
+      <div className="plan" aria-hidden><i /><i /><i /><i /></div>
+      <div className="lines">
+        <div><span>{t.now} (50%)</span><span>{m(p.down)}</span></div>
+        <div><span>{t.month1}</span><span>{m(p.monthly)}</span></div>
+        <div><span>{t.month2}</span><span>{m(p.monthly)}</span></div>
+        <div><span>{t.month3}</span><span>{m(p.last)}</span></div>
+      </div>
+    </div>
+  );
+}
+
+export const dayText = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
+
+export function PaySeg() {
+  const { t, pay, setPay } = useApp();
+  return (
+    <div className="seg" role="group" aria-label={t.howPay}>
+      <button aria-pressed={pay === "cash"} onClick={() => setPay("cash")}>{t.payCash}</button>
+      <button aria-pressed={pay === "installment"} onClick={() => setPay("installment")}>{t.payInst}</button>
+    </div>
+  );
+}
+
+export function Field({ label, value, onChange, error, area, ...rest }: {
+  label: string; value: string; onChange: (v: string) => void; error?: string; area?: boolean;
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value">) {
+  const id = useId();
+  return (
+    <div className={`field${error ? " err" : ""}`}>
+      <label htmlFor={id}>{label}</label>
+      {area ? <textarea id={id} value={value} maxLength={2000} onChange={(e) => onChange(e.target.value)} />
+        : <input {...rest} id={id} value={value} aria-invalid={!!error} aria-describedby={error ? `${id}e` : undefined} onChange={(e) => onChange(e.target.value)} />}
+      {error && <em id={`${id}e`}>{error}</em>}
+    </div>
+  );
+}
+
+export function Empty({ icon, title, hint, action, onAction }: { icon: React.ReactNode; title: string; hint?: string; action?: string; onAction?: () => void }) {
+  return <div className="empty">{icon}<h2>{title}</h2>{hint && <p className="mut sm">{hint}</p>}{action && <button className="btn" onClick={onAction}>{action}</button>}</div>;
+}
