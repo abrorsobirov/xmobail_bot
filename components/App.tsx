@@ -38,14 +38,8 @@ export default function App() {
 
   useEffect(() => {
     const w = wa();
-    const theme = () => {
-      const dark = w?.initData ? w.colorScheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
-      const bg = dark ? "#111317" : "#f2f3f5";
-      try { w?.setHeaderColor?.(bg); w?.setBackgroundColor?.(bg); w?.setBottomBarColor?.(dark ? "#1b1e24" : "#ffffff"); } catch {}
-    };
-    theme();
-    w?.onEvent?.("themeChanged", theme);
+    // The shop has one look, black and silver, whatever theme Telegram itself uses.
+    try { w?.setHeaderColor?.("#0a0b0d"); w?.setBackgroundColor?.("#0a0b0d"); w?.setBottomBarColor?.("#16181c"); } catch {}
     w?.ready?.(); w?.expand?.();
     try { w?.disableVerticalSwipes?.(); } catch {}
     setLang(store.get<Lang>("lang", w?.initDataUnsafe?.user?.language_code === "ru" ? "ru" : "uz"));
@@ -53,7 +47,6 @@ export default function App() {
     setPayRaw(store.get<PayType>("pay", "cash"));
     if (new URLSearchParams(location.search).has("panel")) { setPanel(true); setTab("admin"); }
     start();
-    return () => w?.offEvent?.("themeChanged", theme);
   }, [start]);
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
