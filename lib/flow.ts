@@ -1,6 +1,6 @@
-import type { Sql } from "postgres";
+import type { Sql, TransactionSql } from "postgres";
 import { db, getSettings } from "./db";
-import { money, MONTHS, plan, type Action, type PayMethod, type PayType, type Status } from "./shared";
+import { money, plan, type Action, type PayMethod, type PayType, type Status } from "./shared";
 import { staffIds } from "./staff";
 import { esc, tg } from "./telegram";
 
@@ -20,7 +20,33 @@ const day = (s: string | Date) => { const [y, m, d] = (typeof s === "string" ? s
 
 /** Fails when the customer never opened a chat with the bot; the change itself still stands. */
 async function tell(chat: string, text: string) {
+  if (chat === "0") return false; // bought in the shop, not known to the bot
   try { await tg("sendMessage", { chat_id: chat, text }); return true; } catch (e) { console.error((e as Error).message); return false; }
+}
+
+/** Payment 0 is what was taken on the spot; the parts follow on the same day of each next month. */
+export async function writePayments(tx: Sql | TransactionSql, id: number, down: number, parts: number[], method: PayMethod) {
+  if (down > 0) await tx`insert into payments (order_id, n, due, amount, paid_at, method) values (${id}, 0, (now() at time zone 'Europe/Moscow')::date, ${down}, now(), ${method})`;
+  for (const [i, amount] of parts.entries())
+    await tx`insert into payments (order_id, n, due, amount) values (${id}, ${i + 1}, ((now() at time zone 'Europe/Moscow')::date + make_interval(months => ${i + 1}::int))::date, ${amount})`;
+}
+
+/** Tells the customer and all staff about a new debt and its schedule. */
+export async function announceDebt(id: number) {
+  const sql = await db();
+  const [o] = await sql`select tg_id::text, details, items from orders where id = ${id}`;
+  const rows = await sql`select n, due::text, amount, method from payments where order_id = ${id} order by n`;
+  const { currency } = await getSettings();
+  const m = (n: number) => money(n, currency);
+  const down = rows.find((r) => r.n === 0), monthly = rows.filter((r) => r.n > 0);
+  const list = monthly.map((r) => `${r.n}) ${day(r.due)}: ${m(r.amount)}`).join("\n");
+  const d = o.details, who = esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "));
+  const text = `📒 <b>${who}</b> nomiga №${id} bo'yicha ${monthly.length} oyga qarz yozildi${d.source === "shop" ? " (do'kondan)" : ""}.\n${esc(o.items.map((i: { name: string }) => i.name).join(", "))}\nOlindi: ${down ? `${m(down.amount)} (${down.method === "card" ? "karta" : "naqd"})` : m(0)}\nQoldi: ${m(monthly.reduce((s, r) => s + r.amount, 0))}\n\n${list}`;
+  const [notified] = await Promise.all([
+    tell(o.tg_id, `✅ №${id}: boshlang'ich to'lov olindi. To'lov jadvali:\n\n✅ №${id}: первый взнос получен. График платежей:\n\n${list}`),
+    ...(await staffIds()).map((chat_id) => tg("sendMessage", { chat_id, text, parse_mode: "HTML" }).catch((e) => console.error((e as Error).message))),
+  ]);
+  return notified;
 }
 
 export type Result = { changed: boolean; notified: boolean; status?: Status; pay?: PayType };
@@ -39,10 +65,7 @@ export async function act(id: number, action: Action, method: PayMethod = "cash"
       returning tg_id::text, pay_type, total, details`;
     if (o && action === "down") {
       const p = plan(o.total);
-      for (let n = 0; n <= MONTHS; n++)
-        await tx`insert into payments (order_id, n, due, amount, paid_at, method) values (${id}, ${n},
-          ((now() at time zone 'Europe/Moscow')::date + make_interval(months => ${n}::int))::date,
-          ${n === 0 ? p.down : n === MONTHS ? p.last : p.monthly}, ${n === 0 ? tx`now()` : null}, ${n === 0 ? method : null})`;
+      await writePayments(tx, id, p.down, p.parts, method);
     }
     return o;
   });
@@ -61,14 +84,7 @@ export async function act(id: number, action: Action, method: PayMethod = "cash"
       : `✅ №${id} buyurtmangiz tasdiqlandi.\n✅ Заказ №${id} подтверждён.`);
   if (action === "reject") notified = await tell(done.tg_id, inst ? `❌ №${id} arizangiz rad etildi.\n❌ Заявка №${id} отклонена.` : `❌ №${id} buyurtmangiz bekor qilindi.\n❌ Заказ №${id} отменён.`);
   if (action === "deliver") notified = await tell(done.tg_id, `🎉 №${id} buyurtmangiz topshirildi. Rahmat!\n🎉 Заказ №${id} выдан. Спасибо!`);
-  if (action === "down") {
-    const rows = await sql`select n, due::text, amount from payments where order_id = ${id} and n > 0 order by n`;
-    const list = rows.map((r) => `${r.n}) ${day(r.due)}: ${m(r.amount)}`).join("\n");
-    notified = await tell(done.tg_id, `✅ №${id}: boshlang'ich to'lov olindi. To'lov jadvali:\n\n✅ №${id}: первый взнос получен. График платежей:\n\n${list}`);
-    const d = done.details, who = esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "));
-    const text = `📒 <b>${who}</b> nomiga №${id} bo'yicha 3 oyga qarz yozildi.\nOlindi: ${m(plan(done.total).down)} (${method === "card" ? "karta" : "naqd"})\nQoldi: ${m(done.total - plan(done.total).down)}\n\n${list}`;
-    await Promise.allSettled((await staffIds()).map((chat_id) => tg("sendMessage", { chat_id, text, parse_mode: "HTML" })));
-  }
+  if (action === "down") notified = await announceDebt(id);
   return { changed: true, notified, status: to, pay: done.pay_type };
 }
 

@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ImagePlus, LoaderCircle, Plus, X } from "lucide-react";
-import { BRANDS, CATEGORIES, money, plan, sectionOf, SECTIONS, STATUSES, type Category, type Condition, type Order, type PayMethod, type Product, type Status, validImei } from "@/lib/shared";
+import { BRANDS, CATEGORIES, money, MONTHS, plan, sectionOf, SECTIONS, STATUSES, type Category, type Condition, type Order, type PayMethod, type Product, type Status, validImei } from "@/lib/shared";
 import { api, buzz, send, toJpeg } from "@/lib/client";
 import { dayText, Field, itemsText, Pic, useApp, useBack } from "./ui";
 import { when } from "./Orders";
+import { Sell } from "./Sell";
 import { Daily, Stock } from "./Stock";
 
 // The staff screens are in Uzbek only.
@@ -26,7 +27,7 @@ function Passwords({ first, onDone }: { first: boolean; onDone: () => void }) {
   return <div className="stack">
     <Field label={first ? "Admin paroli" : "Yangi admin paroli"} autoComplete="new-password" value={a} maxLength={100} onChange={setA} />
     <Field label={first ? "Kassir paroli" : "Yangi kassir paroli"} autoComplete="new-password" value={c} maxLength={100} onChange={setC} />
-    <p className="mut sm">Kamida 6 ta belgi. {first ? "Kassir faqat buyurtma va qarzlarni ko'radi." : "Bo'sh qoldirilgan parol o'zgarmaydi. Parol almashsa, eski parol bilan kirganlar chiqarib yuboriladi."}</p>
+    <p className="mut sm">Kamida 6 ta belgi. {first ? "Kassir buyurtma va qarzlarni ko'radi hamda telefon sotadi." : "Bo'sh qoldirilgan parol o'zgarmaydi. Parol almashsa, eski parol bilan kirganlar chiqarib yuboriladi."}</p>
     {err && <p className="note" role="alert">{err}</p>}
     <button className="btn" disabled={busy} onClick={save}>Parolni saqlash</button>
   </div>;
@@ -57,7 +58,7 @@ export function Admin({ onDeep }: { onDeep: (v: boolean) => void }) {
   );
 }
 
-const TABS = { orders: "Buyurtmalar", debts: "Qarzlar", stock: "Ombor", daily: "Hisobot", products: "Do'kon mahsulotlari", settings: "Sozlamalar" };
+const TABS = { orders: "Buyurtmalar", sell: "Sotish", debts: "Qarzlar", stock: "Ombor", daily: "Hisobot", products: "Do'kon mahsulotlari", settings: "Sozlamalar" };
 type Tab = keyof typeof TABS;
 
 function Panel({ role, onDeep }: { role: Role; onDeep: (v: boolean) => void }) {
@@ -73,12 +74,13 @@ function Panel({ role, onDeep }: { role: Role; onDeep: (v: boolean) => void }) {
     try { await api("/api/admin/products?samples=1", { method: "DELETE" }); await reload(); toast("Namunalar o'chirildi"); } catch { toast("O'chirilmadi, qayta urining"); }
     setSure(false);
   };
-  const tabs = (Object.keys(TABS) as Tab[]).filter((k) => role === "admin" || k === "orders" || k === "debts");
+  const tabs = (Object.keys(TABS) as Tab[]).filter((k) => role === "admin" || k === "orders" || k === "sell" || k === "debts");
   return (
     <div className="stack">
       <div className="row between"><h1>Boshqaruv</h1><span className="tag">{role === "admin" ? "Admin" : "Kassir"}</span></div>
       <div className="chips">{tabs.map((k) => <button key={k} className="chip" aria-pressed={tab === k} onClick={() => { buzz(); setTab(k); }}>{TABS[k]}</button>)}</div>
       {tab === "orders" && <AdminOrders key="o" />}
+      {tab === "sell" && <Sell />}
       {tab === "debts" && <AdminOrders key="d" debts />}
       {tab === "stock" && <Stock />}
       {tab === "daily" && <Daily />}
@@ -124,6 +126,8 @@ const NEXT = (o: Order): Act[] => o.status === "new" ? [{ action: "approve", lab
   : o.status === "cancelled" ? [{ action: "reopen", label: "Qayta ochish", tone: "alt" }] : [];
 const AMINA: Record<string, string> = { match: "Ism mos", differ: "Ism mos kelmadi", unread: "O'qib bo'lmadi" };
 const fullName = (o: Order) => [o.details.last_name, o.details.first_name, o.details.middle_name].filter(Boolean).join(" ");
+const monthsOf = (o: Order) => o.payments.filter((p) => p.n > 0).length || MONTHS;
+const shop = (o: Order) => o.details.source === "shop";
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Moscow" });
 
 function AdminOrders({ debts = false }: { debts?: boolean }) {
@@ -141,7 +145,7 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
     try {
       const r = await send("/api/admin/orders", "PATCH", { id: o.id, ...body });
       await load();
-      buzz("ok"); toast(!r.changed ? "Bu bosqich allaqachon bajarilgan" : r.notified ? "Saqlandi, mijozga xabar yuborildi" : "Saqlandi. Mijozga bot xabari bormadi");
+      buzz("ok"); toast(!r.changed ? "Bu bosqich allaqachon bajarilgan" : shop(o) ? "Saqlandi" : r.notified ? "Saqlandi, mijozga xabar yuborildi" : "Saqlandi. Mijozga bot xabari bormadi");
     } catch { toast("Saqlanmadi, qayta urining"); }
     setBusy(0);
   };
@@ -165,7 +169,7 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
             <p className="mut sm">№{o.id} · {itemsText(o.items)}</p>
             <div className="lines sm">
               <div><span>Telefon</span>{tel(o.details.phone)}</div>
-              {o.payments.map((p) => <div key={p.n}><span>{p.n ? dayText(p.due) : "Boshlang'ich 50%"}</span>
+              {o.payments.map((p) => <div key={p.n}><span>{p.n ? dayText(p.due) : "Boshlang'ich to'lov"}</span>
                 <span style={{ color: p.paid_at ? "var(--ok)" : p === next && late ? "var(--bad)" : undefined }}>{m(p.amount)}{p.paid_at && ` · ${p.method === "card" ? "karta" : "naqd"}`}</span></div>)}
               <div><span>Qoldi</span><span>{m(left(o))}</span></div>
             </div>
@@ -193,14 +197,14 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
           <div className="row between"><h2 className="num">№{o.id}</h2><span className={`tag ${o.status}`}>{t[`st_${o.status}`]}</span></div>
           <p className="sm">{itemsText(o.items)}</p>
           <div className="lines sm">
-            <div><span>{o.pay_type === "cash" ? "Naqd" : "Muddatli, 3 oy"}</span><span>{m(o.total)}</span></div>
-            {o.pay_type === "installment" && <div><span>Hozir / oyiga</span><span>{m(plan(o.total).down)} / {m(plan(o.total).monthly)}</span></div>}
+            <div><span>{o.pay_type === "cash" ? "Naqd" : `Muddatli, ${monthsOf(o)} oy`}</span><span>{m(o.total)}</span></div>
+            {o.pay_type === "installment" && !shop(o) && <div><span>Hozir / oyiga</span><span>{m(plan(o.total).down)} / {m(plan(o.total).monthly)}</span></div>}
             <div><span>Mijoz</span><span>{fullName(o)}</span></div>
             <div><span>Telefon</span>{tel(d.phone)}</div>
             {d.extra_phone && <div><span>{d.extra_name}</span>{tel(d.extra_phone)}</div>}
             {d.uz_phone && <div><span>{d.uz_name} (O'zb.)</span>{tel(d.uz_phone)}</div>}
             {d.amina && <div><span>Amina</span><span style={{ color: d.amina === "match" ? "var(--ok)" : "var(--bad)" }}>{AMINA[d.amina]}</span></div>}
-            <div><span>Olish</span><span>{d.delivery === "delivery" ? d.address : "Olib ketadi"}</span></div>
+            <div><span>Olish</span><span>{shop(o) ? "Do'kondan olgan" : d.delivery === "delivery" ? d.address : "Olib ketadi"}</span></div>
             {d.comment && <div><span>Izoh</span><span>{d.comment}</span></div>}
             {o.tg_username && <div><span>Telegram</span><a className="tel" href={`https://t.me/${o.tg_username}`}>@{o.tg_username}</a></div>}
             <div><span>Vaqti</span><span>{when(o.created_at)}</span></div>

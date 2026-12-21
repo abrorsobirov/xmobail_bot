@@ -34,6 +34,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--acc)!important}
 .field{display:grid;gap:6px}.field>span,.field>label{font-size:14px;font-weight:550}.field.err input,.field.err textarea{border-color:var(--bad)}.field em{font-style:normal;font-size:13px;color:var(--bad)}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chip{flex:none;height:42px;padding:0 16px;border-radius:21px;background:var(--card);font-size:14px;font-weight:550;white-space:nowrap}.chip[aria-pressed=true]{background:var(--metal);color:var(--on)}
+.card .chip:not([aria-pressed=true]){background:var(--sunk)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--sunk);border-radius:15px;padding:4px}
 .seg button{min-height:42px;border-radius:12px;font-size:14px;font-weight:600;color:var(--mut);padding:0 6px}
 .seg button[aria-pressed=true]{background:#3d424b;color:var(--ink)}

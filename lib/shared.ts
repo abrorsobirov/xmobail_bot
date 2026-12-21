@@ -80,9 +80,14 @@ export type Order = {
 /** 50% up front; the remainder in three payments, with rounding absorbed by the last one. */
 export function plan(total: number) {
   const down = Math.ceil((total * DOWN_PERCENT) / 100);
-  const rest = total - down;
-  const monthly = Math.floor(rest / MONTHS);
-  return { down, monthly, last: rest - monthly * (MONTHS - 1) };
+  const parts = split(total - down, MONTHS);
+  return { down, parts, monthly: parts[0], last: parts[MONTHS - 1] };
+}
+
+/** Equal monthly parts in whole units, with rounding absorbed by the last one. */
+export function split(rest: number, months: number) {
+  const each = Math.floor(rest / months);
+  return Array.from({ length: months }, (_, i) => (i === months - 1 ? rest - each * (months - 1) : each));
 }
 
 export function money(n: number, currency: string) {

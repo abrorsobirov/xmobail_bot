@@ -11,7 +11,7 @@ export async function report(date: string): Promise<Report> {
   const [stock, sold, [orders], money_in, [debt]] = [
     await sql`select brand, model, count(*)::int as n from units where sold_at is null group by 1, 2 order by n desc, 1, 2`,
     await sql`select brand, model, count(*)::int as n from units where ${on("sold_at")} group by 1, 2 order by n desc, 1, 2`,
-    await sql`select count(*) filter (where ${on("created_at")})::int as created, count(*) filter (where ${on("sold_at")})::int as sold from orders`,
+    await sql`select count(*) filter (where ${on("created_at")})::int as created, count(*) filter (where ${on("sold_at")})::int as sold from orders where tg_id <> 0`,
     await sql`select method, sum(amount)::float as sum from (
         select method, amount from payments where ${on("paid_at")}
         union all select 'cash', total from orders where pay_type = 'cash' and ${on("sold_at")}

@@ -1,14 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
-import { money, validImei, type PayMethod, type Report, type Unit } from "@/lib/shared";
+import { money, validImei, type Report, type Unit } from "@/lib/shared";
 import { api, buzz, send } from "@/lib/client";
 import { dayText, Field, useApp } from "./ui";
+import { SellForm, UnitText } from "./Sell";
 
 const EMPTY = { imei: "", brand: "", model: "", note: "" };
 
 export function Stock() {
-  const { settings, toast } = useApp();
+  const { toast } = useApp();
   const [list, setList] = useState<Unit[]>();
   const [fail, setFail] = useState(false);
   const [v, setV] = useState(EMPTY);
@@ -17,7 +18,6 @@ export function Stock() {
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
   const [sell, setSell] = useState<number | null>(null);
-  const [price, setPrice] = useState("");
   const [sure, setSure] = useState(0);
   const current = useRef("");
   const imeiBox = useRef<HTMLDivElement>(null);
@@ -47,11 +47,6 @@ export function Stock() {
       imeiBox.current?.querySelector("input")?.focus();
     } catch (e) { setErr((e as Error).message === "exists" ? "Bu IMEI avval kiritilgan." : "Saqlanmadi, qayta urining."); }
     setSaving(false);
-  };
-  const sold = async (u: Unit, method: PayMethod) => {
-    if (!Number(price)) return toast("Sotilgan narxini yozing");
-    try { await send("/api/admin/units", "PATCH", { id: u.id, price: Number(price), method }); buzz("ok"); toast("Sotildi deb belgilandi"); setSell(null); setPrice(""); await load(); }
-    catch { toast("Saqlanmadi, qayta urining"); }
   };
   const drop = async (u: Unit) => {
     if (sure !== u.id) return setSure(u.id);
@@ -83,13 +78,10 @@ export function Stock() {
       {list.length > 5 && <input type="search" placeholder="Model yoki IMEI bo'yicha qidirish" aria-label="Ombordan qidirish" value={q} onChange={(e) => setQ(e.target.value)} />}
       {shown.slice(0, 100).map((u) => (
         <article key={u.id} className="card stack">
-          <div><p className="b">{u.brand} {u.model}</p><p className="mut xs num">{[u.note, `IMEI ${u.imei}`].filter(Boolean).join(" · ")}</p></div>
-          {sell === u.id ? <>
-            <Field label={`Sotilgan narxi, ${settings.currency}`} inputMode="numeric" value={price} onChange={(s) => setPrice(s.replace(/\D/g, "").slice(0, 9))} />
-            <div className="two"><button className="btn s" onClick={() => sold(u, "cash")}>Naqd sotildi</button><button className="btn s alt" onClick={() => sold(u, "card")}>Karta orqali</button></div>
-            <button className="btn s alt" onClick={() => setSell(null)}>Ortga</button>
-          </> : <div className="two"><button className="btn s" onClick={() => { setSell(u.id); setPrice(""); }}>Sotildi</button>
-            <button className="btn s bad" onClick={() => drop(u)}>{sure === u.id ? "Aniqmi? Ha" : "O'chirish"}</button></div>}
+          <UnitText u={u} />
+          {sell === u.id ? <SellForm unit={u} onDone={() => { setSell(null); load(); }} onCancel={() => setSell(null)} />
+            : <div className="two"><button className="btn s" onClick={() => setSell(u.id)}>Sotish</button>
+              <button className="btn s bad" onClick={() => drop(u)}>{sure === u.id ? "Aniqmi? Ha" : "O'chirish"}</button></div>}
         </article>
       ))}
       {shown.length > 100 && <p className="mut sm">Birinchi 100 tasi ko'rsatildi. Qolganini qidiruv orqali toping.</p>}

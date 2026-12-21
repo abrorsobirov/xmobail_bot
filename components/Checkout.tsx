@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, ArrowLeft, Camera as CamIcon, Check, Image as ImageIcon, LoaderCircle, ScanFace } from "lucide-react";
 import { CITIZENSHIPS, docsFor, LOCATION_REQUIRED, money, PASSPORT_FIELDS, passportProblems, validPhone, type Doc, type RegVia } from "@/lib/shared";
-import { api, buzz, send, toJpeg, wa } from "@/lib/client";
+import { api, buzz, newId, send, toJpeg, wa } from "@/lib/client";
 import { dayText, Field, PlanCard, useApp, useBack } from "./ui";
 import { useLines } from "./CartView";
 import { Camera } from "./Camera";
@@ -15,7 +15,6 @@ const FIELDS: Record<"cash" | "installment", Partial<Record<Step, string[]>>> = 
   cash: { you: ["first_name", "phone"] },
   installment: { you: ["last_name", "first_name", "middle_name", "phone"], contacts: ["extra_name", "extra_phone", "uz_name", "uz_phone"] },
 };
-const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: () => void }) {
   const { t, pay, settings, user, clearCart, reload, toast } = useApp();
