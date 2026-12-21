@@ -22,6 +22,30 @@ export const docsFor = (via: RegVia): Doc[] => [
   "face", "passport", ...(via === "amina" ? ["amina" as const] : ["registration_front" as const, "registration_back" as const]),
   "migration_front", "migration_back",
 ];
+export const CITIZENSHIPS = ["uz", "tj", "kg", "kz", "tm", "ru", "other"] as const;
+export const PASSPORT_FIELDS = ["passport_number", "birth_date", "passport_issued", "passport_expires", "passport_by"] as const;
+export type PassportField = "citizenship" | "citizenship_other" | (typeof PASSPORT_FIELDS)[number];
+/** What is wrong with the typed passport details, by field. A Russian internal passport has no expiry date. */
+export function passportProblems(d: Record<string, string | undefined>, today: string) {
+  const out: Partial<Record<PassportField, "required" | "e_passport" | "e_date" | "e_expired">> = {};
+  const day = (k: PassportField) => {
+    const v = d[k];
+    if (!v) out[k] = "required";
+    else if (!/^\d{4}-\d\d-\d\d$/.test(v) || Number.isNaN(Date.parse(v)) || v < "1900-01-01" || v > "2100-01-01") out[k] = "e_date";
+  };
+  if (!(CITIZENSHIPS as readonly string[]).includes(d.citizenship ?? "")) out.citizenship = "required";
+  if (d.citizenship === "other" && !d.citizenship_other?.trim()) out.citizenship_other = "required";
+  if (!d.passport_number?.trim()) out.passport_number = "required";
+  else if (!/^[\p{L}\d]{5,16}$/u.test(d.passport_number.replace(/[\s№-]/g, ""))) out.passport_number = "e_passport";
+  if (!d.passport_by?.trim()) out.passport_by = "required";
+  day("birth_date"); day("passport_issued");
+  if (d.citizenship !== "ru") day("passport_expires");
+  if (!out.birth_date && d.birth_date! >= today) out.birth_date = "e_date";
+  if (!out.passport_issued && (d.passport_issued! > today || (!out.birth_date && d.passport_issued! <= d.birth_date!))) out.passport_issued = "e_date";
+  if (d.citizenship !== "ru" && !out.passport_expires && d.passport_expires! < today) out.passport_expires = "e_expired";
+  return out;
+}
+
 export type PayMethod = "cash" | "card";
 export type Payment = { n: number; due: string; amount: number; paid_at: string | null; method: PayMethod | null };
 export type Action = "approve" | "reject" | "down" | "deliver" | "reopen";

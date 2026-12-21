@@ -2,9 +2,10 @@ import { db, getSettings } from "@/lib/db";
 import { checkScreenshot } from "@/lib/ocr";
 import { buttons, SELECT_PAYMENTS } from "@/lib/flow";
 import { handler, HttpError, need } from "@/lib/http";
+import { todayMoscow } from "@/lib/report";
 import { staffIds } from "@/lib/staff";
 import { esc, tg } from "@/lib/telegram";
-import { docsFor, money, MONTHS, plan, validPhone, type OrderItem, type PayType, type RegVia } from "@/lib/shared";
+import { docsFor, money, MONTHS, PASSPORT_FIELDS, passportProblems, plan, validPhone, type OrderItem, type PayType, type RegVia } from "@/lib/shared";
 
 export const maxDuration = 60;
 
@@ -23,6 +24,9 @@ const DOC_LABELS: Record<string, string> = {
   face: "Yuzi", amina: "Amina registratsiyasi", passport: "Pasport", registration_front: "Registratsiya (old)", registration_back: "Registratsiya (orqa)",
   migration_front: "Migratsion karta (old)", migration_back: "Migratsion karta (orqa)",
 };
+
+const COUNTRY: Record<string, string> = { uz: "O'zbekiston", tj: "Tojikiston", kg: "Qirg'iziston", kz: "Qozog'iston", tm: "Turkmaniston", ru: "Rossiya" };
+const dmy = (s: string) => s.split("-").reverse().join(".");
 
 const AMINA: Record<string, string> = {
   match: "✅ Amina: ism va familiya arizaga mos",
@@ -53,8 +57,15 @@ export const POST = handler(async (req, { user }) => {
   if (d.delivery === "delivery") need(d.address, "fields"); else delete d.address;
 
   const photos: [string, Blob][] = [];
+  // Like the photos, typed passport details go to staff in Telegram only and are kept out of `d`, which is saved.
+  const pass: Record<string, string> = {};
   if (pay === "installment") {
     need(input.consent === true, "fields");
+    for (const k of ["citizenship", "citizenship_other", ...PASSPORT_FIELDS]) {
+      const v = input.details?.[k];
+      if (typeof v === "string") pass[k] = v.trim().slice(0, 200);
+    }
+    need(!Object.keys(passportProblems(pass, todayMoscow())).length, "fields");
     const via: RegVia = input.reg_via === "amina" ? "amina" : "paper";
     d.reg_via = via;
     for (const k of docsFor(via)) {
@@ -103,6 +114,8 @@ export const POST = handler(async (req, { user }) => {
     ...(pay === "installment" ? [`Boshlang'ich to'lov: ${m(p.down)}`, `Oyiga: ${m(p.monthly)}`] : []), "",
     `👤 ${esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "))}`,
     `📞 ${esc(d.phone)}`,
+    ...(pass.citizenship ? ["", `🌍 Fuqaroligi: ${esc(COUNTRY[pass.citizenship] ?? pass.citizenship_other)}`, `🪪 Pasport: ${esc(pass.passport_number.toUpperCase())}`, `Tug'ilgan sana: ${dmy(pass.birth_date)}`,
+      `Berilgan: ${dmy(pass.passport_issued)}, ${esc(pass.passport_by)}`, ...(pass.citizenship === "ru" ? [] : [`Amal qiladi: ${dmy(pass.passport_expires)} gacha`]), ""] : []),
     ...(d.extra_phone ? [`📞 Qo'shimcha: ${esc(d.extra_name)}, ${esc(d.extra_phone)}`] : []),
     ...(d.uz_phone ? [`🇺🇿 O'zbekistonda: ${esc(d.uz_name)}, ${esc(d.uz_phone)}`] : []),
     ...(d.amina ? [AMINA[d.amina]] : []),

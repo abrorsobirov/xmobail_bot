@@ -1,14 +1,14 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Camera as CamIcon, Check, Image as ImageIcon, LoaderCircle, ScanFace } from "lucide-react";
-import { docsFor, money, validPhone, type Doc, type RegVia } from "@/lib/shared";
+import { CITIZENSHIPS, docsFor, money, PASSPORT_FIELDS, passportProblems, validPhone, type Doc, type RegVia } from "@/lib/shared";
 import { api, buzz, toJpeg, wa } from "@/lib/client";
-import { Field, PlanCard, useApp, useBack } from "./ui";
+import { dayText, Field, PlanCard, useApp, useBack } from "./ui";
 import { useLines } from "./CartView";
 import { Camera } from "./Camera";
 import { loadFaceDetector } from "@/lib/face";
 
-type Step = "you" | "contacts" | "docs" | "review";
+type Step = "pass" | "you" | "contacts" | "docs" | "review";
 type Photo = { blob: Blob; url: string };
 const FIELDS: Record<"cash" | "installment", Partial<Record<Step, string[]>>> = {
   cash: { you: ["first_name", "phone"] },
@@ -20,7 +20,7 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
   const { t, pay, settings, user, clearCart, reload, toast } = useApp();
   const { lines, total } = useLines();
   const inst = pay === "installment";
-  const steps: Step[] = inst ? ["you", "contacts", "docs", "review"] : ["you", "review"];
+  const steps: Step[] = inst ? ["pass", "you", "contacts", "docs", "review"] : ["you", "review"];
   const [at, setAt] = useState(0);
   const step = steps[at];
   const [d, setD] = useState<Record<string, string>>({ first_name: user.first_name, last_name: user.last_name });
@@ -51,6 +51,7 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
       if (!d[k]?.trim()) out[k] = t.required;
       else if (k.endsWith("phone") && !validPhone(d[k])) out[k] = t.e_phone;
     }
+    if (step === "pass") for (const [k, e] of Object.entries(passportProblems(d, new Date().toLocaleDateString("sv-SE")))) out[k] = t[e];
     if (step === "you" && delivery && !d.address?.trim()) out.address = t.required;
     if (step === "docs") for (const k of docsFor(via)) if (!photos[k]) out[k] = t.required;
     if (step === "review" && inst && !consent) out.consent = t.required;
@@ -129,6 +130,24 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
         <div className="prog" aria-hidden>{steps.map((s, i) => <i key={s} className={i <= at ? "on" : ""} />)}</div>
       </div>
 
+      {step === "pass" && <>
+        <div className="stack">
+          <h2>{t.citizenship}</h2>
+          <div className="picks" role="group" aria-label={t.citizenship}>{CITIZENSHIPS.map((c) =>
+            <button key={c} className="chip" aria-pressed={d.citizenship === c} onClick={() => { buzz(); setD((x) => ({ ...x, citizenship: c })); }}>{t[`c_${c}`]}</button>)}</div>
+          {tried && problems.citizenship && <p className="note" role="alert">{t.citizenship}: {problems.citizenship}</p>}
+          {d.citizenship === "other" && f("citizenship_other", t.citizenship_other)}
+        </div>
+        <div className="stack">
+          <h2>{t.passport}</h2>
+          {f("passport_number", t.passport_number, { placeholder: d.citizenship === "ru" ? "4510 123456" : "AA 1234567", autoCapitalize: "characters", autoComplete: "off", maxLength: 24 })}
+          {f("birth_date", t.birth_date, { type: "date" })}
+          {f("passport_issued", t.passport_issued, { type: "date" })}
+          {d.citizenship !== "ru" && f("passport_expires", t.passport_expires, { type: "date" })}
+          {f("passport_by", t.passport_by, { autoComplete: "off", maxLength: 200 })}
+        </div>
+      </>}
+
       {step === "you" && <>
         <div className="stack">
           {inst && f("last_name", t.lastName, { autoComplete: "family-name" })}
@@ -175,6 +194,8 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
         <div className="card lines">
           <div><span>{t.howPay}</span><span>{inst ? t.payInst : t.payCash}</span></div>
           <div><span>{t.fullName}</span><span>{[inst && d.last_name, d.first_name, inst && d.middle_name].filter(Boolean).join(" ")}</span></div>
+          {inst && <><div><span>{t.citizenship}</span><span>{d.citizenship === "other" ? d.citizenship_other : t[`c_${d.citizenship}` as "c_uz"]}</span></div>
+            {PASSPORT_FIELDS.filter((k) => k !== "passport_expires" || d.citizenship !== "ru").map((k) => <div key={k}><span>{t[k]}</span><span>{/date|issued|expires/.test(k) ? dayText(d[k] ?? "") : d[k]}</span></div>)}</>}
           <div><span>{t.phone}</span><span>{d.phone}</span></div>
           {inst && <><div><span>{t.extra}</span><span>{d.extra_name}, {d.extra_phone}</span></div>
             <div><span>{t.inUz}</span><span>{d.uz_name}, {d.uz_phone}</span></div></>}
