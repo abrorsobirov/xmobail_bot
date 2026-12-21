@@ -1,12 +1,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Camera as CamIcon, Check, Image as ImageIcon, LoaderCircle, ScanFace } from "lucide-react";
-import { CITIZENSHIPS, docsFor, money, PASSPORT_FIELDS, passportProblems, validPhone, type Doc, type RegVia } from "@/lib/shared";
-import { api, buzz, toJpeg, wa } from "@/lib/client";
+import { MapPin, ArrowLeft, Camera as CamIcon, Check, Image as ImageIcon, LoaderCircle, ScanFace } from "lucide-react";
+import { CITIZENSHIPS, docsFor, LOCATION_REQUIRED, money, PASSPORT_FIELDS, passportProblems, validPhone, type Doc, type RegVia } from "@/lib/shared";
+import { api, buzz, send, toJpeg, wa } from "@/lib/client";
 import { dayText, Field, PlanCard, useApp, useBack } from "./ui";
 import { useLines } from "./CartView";
 import { Camera } from "./Camera";
 import { loadFaceDetector } from "@/lib/face";
+import { findPlace, openPlaceSettings, type PlaceResult } from "@/lib/location";
 
 type Step = "pass" | "you" | "contacts" | "docs" | "review";
 type Photo = { blob: Blob; url: string };
@@ -27,7 +28,8 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
   const [delivery, setDelivery] = useState(false);
   const [photos, setPhotos] = useState<Partial<Record<Doc, Photo>>>({});
   const [via, setVia] = useState<RegVia>("paper");
-  const docs = docsFor(via);
+  const docs = docsFor(via, d.citizenship);
+    const [place, setPlace] = useState<PlaceResult | "busy" | null>(null);
   const [cam, setCam] = useState<Doc | null>(null);
   const [consent, setConsent] = useState(false);
   const [tried, setTried] = useState(false);
@@ -53,10 +55,19 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
     }
     if (step === "pass") for (const [k, e] of Object.entries(passportProblems(d, new Date().toLocaleDateString("sv-SE")))) out[k] = t[e];
     if (step === "you" && delivery && !d.address?.trim()) out.address = t.required;
-    if (step === "docs") for (const k of docsFor(via)) if (!photos[k]) out[k] = t.required;
+    if (step === "docs") for (const k of docsFor(via, d.citizenship)) if (!photos[k]) out[k] = t.required;
+    if (step === "docs" && LOCATION_REQUIRED && (!place || typeof place === "string")) out.place = t.required;
     if (step === "review" && inst && !consent) out.consent = t.required;
     return out;
-  }, [d, delivery, photos, via, consent, step, pay, inst, t]);
+  }, [d, delivery, photos, via, place, consent, step, pay, inst, t]);
+
+  const locate = useCallback(async () => {
+    setPlace("busy");
+    const r = await findPlace();
+    setPlace(r);
+    if (r === "denied") send("/api/location-refused", "POST", { name: [d.last_name, d.first_name].filter(Boolean).join(" "), phone: d.phone }).catch(() => {});
+  }, [d.last_name, d.first_name, d.phone]);
+  useEffect(() => { if (step === "docs" && place === null) locate(); }, [step, place, locate]);
 
   const f = (k: string, label: string, rest: object = {}) =>
     <Field key={k} label={label} value={d[k] ?? ""} onChange={(v) => setD((x) => ({ ...x, [k]: v }))} error={tried ? problems[k] : undefined} {...rest} />;
@@ -73,7 +84,7 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
     try {
       const form = new FormData();
       form.set("order", JSON.stringify({
-        request_id: requestId.current, pay_type: pay, total, consent, reg_via: via,
+        request_id: requestId.current, pay_type: pay, total, consent, reg_via: via, place: place && typeof place === "object" ? place : undefined,
         items: lines.map((l) => ({ id: l.p.id, qty: l.qty })), details: { ...d, delivery: delivery ? "delivery" : "pickup" },
       }));
       if (inst) for (const k of docs) form.set(k, photos[k]!.blob, `${k}.jpg`);
@@ -175,14 +186,22 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
 
       {step === "docs" && <div className="stack">
         <p className="mut sm">{t.docsHint}</p>
+        <button className="doc" disabled={place === "busy"} onClick={() => { buzz(); if (place === "denied" && openPlaceSettings()) { setPlace("off"); return; } locate(); }}>
+          <span className="th">{place === "busy" ? <LoaderCircle size={23} className="spin" /> : <MapPin size={23} />}</span>
+          <span style={{ flex: 1 }}><span className="b sm">{t.place}</span><br />
+            <span className="xs" style={{ color: place && typeof place === "object" ? "var(--ok)" : place === "denied" || place === "off" ? "var(--bad)" : "var(--mut)" }}>
+              {place === "denied" ? t.placeDenied : place === "off" ? t.placeOff : place && place !== "busy" ? t.placeOk : t.placeBusy}</span></span>
+          {place && typeof place === "object" && <Check size={21} color="var(--ok)" />}
+        </button>
+        {LOCATION_REQUIRED && !(place && typeof place === "object") && <p className="mut xs">{t.placeWhy}</p>}
         {docs.slice(0, 2).map(docRow)}
-        <h2 style={{ marginTop: 8 }}>{t.regWhere}</h2>
+        {d.citizenship !== "ru" && <><h2 style={{ marginTop: 8 }}>{t.regWhere}</h2>
         <div className="seg">
           <button aria-pressed={via === "paper"} onClick={() => { buzz(); setVia("paper"); }}>{t.regPaper}</button>
           <button aria-pressed={via === "amina"} onClick={() => { buzz(); setVia("amina"); }}>{t.regAmina}</button>
-        </div>
+        </div></>}
         {docs.slice(2).map(docRow)}
-        {tried && !!Object.keys(problems).length && <p className="note" role="alert">{t.e_photos}</p>}
+        {tried && !!Object.keys(problems).length && <p className="note" role="alert">{Object.keys(problems).join() === "place" ? t.placeWhy : t.e_photos}</p>}
       </div>}
 
       {step === "review" && <>

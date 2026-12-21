@@ -53,6 +53,7 @@ async function init() {
     await tx`create table if not exists panel_auth (role text primary key, hash text not null, salt text not null)`;
     await tx`create table if not exists staff (tg_id bigint primary key, role text not null, name text not null, until timestamptz not null)`;
     await tx`create table if not exists owners (tg_id bigint primary key)`;
+    await tx`create table if not exists location_refusals (tg_id bigint primary key, at timestamptz not null default now())`;
     await tx`create table if not exists login_fails (tg_id bigint not null, at timestamptz not null default now())`;
     await tx`create table if not exists settings (id integer primary key check (id = 1), data jsonb not null)`;
     const created = await tx`insert into settings (id, data) values (1, ${tx.json(DEFAULTS)}) on conflict do nothing returning id`;

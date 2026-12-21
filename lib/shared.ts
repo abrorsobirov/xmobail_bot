@@ -17,11 +17,14 @@ export const DOWN_PERCENT = 50;
 
 export type RegVia = "paper" | "amina";
 export type Doc = "face" | "passport" | "registration_front" | "registration_back" | "amina" | "migration_front" | "migration_back";
-/** Pictures needed for an installment application, in the order they are asked for. */
-export const docsFor = (via: RegVia): Doc[] => [
-  "face", "passport", ...(via === "amina" ? ["amina" as const] : ["registration_front" as const, "registration_back" as const]),
-  "migration_front", "migration_back",
+/** Pictures needed for an installment application, in order. Russian citizens have no migration card and do not use Amina. */
+export const docsFor = (via: RegVia, citizenship?: string): Doc[] => [
+  "face", "passport",
+  ...(via === "amina" && citizenship !== "ru" ? ["amina" as const] : ["registration_front" as const, "registration_back" as const]),
+  ...(citizenship === "ru" ? [] : ["migration_front" as const, "migration_back" as const]),
 ];
+/** Abror's rule: without a location the application is not accepted. Set to false to accept it with a note instead. */
+export const LOCATION_REQUIRED = true;
 export const CITIZENSHIPS = ["uz", "tj", "kg", "kz", "tm", "ru", "other"] as const;
 export const PASSPORT_FIELDS = ["passport_number", "birth_date", "passport_issued", "passport_expires", "passport_by"] as const;
 export type PassportField = "citizenship" | "citizenship_other" | (typeof PASSPORT_FIELDS)[number];

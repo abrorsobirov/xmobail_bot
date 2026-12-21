@@ -5,7 +5,7 @@ import { handler, HttpError, need } from "@/lib/http";
 import { todayMoscow } from "@/lib/report";
 import { staffIds } from "@/lib/staff";
 import { esc, tg } from "@/lib/telegram";
-import { docsFor, money, MONTHS, PASSPORT_FIELDS, passportProblems, plan, validPhone, type OrderItem, type PayType, type RegVia } from "@/lib/shared";
+import { docsFor, LOCATION_REQUIRED, money, MONTHS, PASSPORT_FIELDS, passportProblems, plan, validPhone, type OrderItem, type PayType, type RegVia } from "@/lib/shared";
 
 export const maxDuration = 60;
 
@@ -59,6 +59,7 @@ export const POST = handler(async (req, { user }) => {
   const photos: [string, Blob][] = [];
   // Like the photos, typed passport details go to staff in Telegram only and are kept out of `d`, which is saved.
   const pass: Record<string, string> = {};
+  let place = "📍 Joylashuv berilmadi";
   if (pay === "installment") {
     need(input.consent === true, "fields");
     for (const k of ["citizenship", "citizenship_other", ...PASSPORT_FIELDS]) {
@@ -66,9 +67,14 @@ export const POST = handler(async (req, { user }) => {
       if (typeof v === "string") pass[k] = v.trim().slice(0, 200);
     }
     need(!Object.keys(passportProblems(pass, todayMoscow())).length, "fields");
-    const via: RegVia = input.reg_via === "amina" ? "amina" : "paper";
+    const l = input.place;
+    if (l && [l.lat, l.lon].every(Number.isFinite) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180) {
+      const at = `${l.lat.toFixed(6)},${l.lon.toFixed(6)}`, [lat, lon] = at.split(",");
+      place = `📍 <a href="https://yandex.ru/maps/?pt=${lon},${lat}&amp;z=17&amp;l=map">Mijoz joylashuvi</a> (${at}${Number.isFinite(l.accuracy) ? `, aniqligi ${Math.round(l.accuracy)} m` : ""})`;
+    } else need(!LOCATION_REQUIRED, "location");
+    const via: RegVia = input.reg_via === "amina" && pass.citizenship !== "ru" ? "amina" : "paper";
     d.reg_via = via;
-    for (const k of docsFor(via)) {
+    for (const k of docsFor(via, pass.citizenship)) {
       const f = form.get(k);
       need(f instanceof Blob && f.type === "image/jpeg" && f.size > 1000 && f.size < 900_000, "photos");
       photos.push([k, f as Blob]);
@@ -118,6 +124,7 @@ export const POST = handler(async (req, { user }) => {
       `Berilgan: ${dmy(pass.passport_issued)}, ${esc(pass.passport_by)}`, ...(pass.citizenship === "ru" ? [] : [`Amal qiladi: ${dmy(pass.passport_expires)} gacha`]), ""] : []),
     ...(d.extra_phone ? [`📞 Qo'shimcha: ${esc(d.extra_name)}, ${esc(d.extra_phone)}`] : []),
     ...(d.uz_phone ? [`🇺🇿 O'zbekistonda: ${esc(d.uz_name)}, ${esc(d.uz_phone)}`] : []),
+    ...(pay === "installment" ? [place] : []),
     ...(d.amina ? [AMINA[d.amina]] : []),
     d.delivery === "delivery" ? `🚚 Yetkazish: ${esc(d.address)}` : "🏬 Olib ketadi",
     ...(d.comment ? [`💬 ${esc(d.comment)}`] : []),
