@@ -18,7 +18,7 @@ createServer((req, res) => {
 }).listen(5434, "127.0.0.1");
 
 const env = { ...process.env, DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5433/postgres?sslmode=disable", DB_MAX: "1",
-  TELEGRAM_API: "http://127.0.0.1:5434", BOT_TOKEN: "1:local", ADMIN_IDS: "1", DEV_USER_ID: process.env.DEV_USER_ID ?? "1", WEBHOOK_SECRET: "local", CRON_SECRET: "local" };
+  TELEGRAM_API: "http://127.0.0.1:5434", BOT_TOKEN: "1:local", ADMIN_IDS: process.env.ADMIN_IDS ?? "1", OWNER_CODE: "local-code", DEV_USER_ID: process.env.DEV_USER_ID ?? "1", WEBHOOK_SECRET: "local", CRON_SECRET: "local" };
 const next = spawn("npx", ["next", ...(process.env.LOCAL_START ? ["start"] : ["dev"]), "-p", "3000"], { env, stdio: "inherit" });
 next.on("exit", (c) => process.exit(c ?? 0));
 for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => next.kill(s));

@@ -1,11 +1,26 @@
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { HttpError } from "./http-error";
-import { ownerIds, type TgUser } from "./telegram";
+import type { TgUser } from "./telegram";
 
 /** Admins manage everything; cashiers only see applications and record payments. */
 export type Role = "admin" | "cashier";
 const HOURS = 12;
+
+/** The shop's owner: always an admin, and the only one who can set or reset the panel passwords from the bot. */
+export async function ownerIds(): Promise<number[]> {
+  const sql = await db();
+  const rows = await sql`select tg_id::text from owners`;
+  return [...new Set([...(process.env.ADMIN_IDS ?? "").split(",").map((s) => Number(s.trim())).filter(Boolean), ...rows.map((r) => Number(r.tg_id))])];
+}
+/** Makes the first person to open the bot with the secret link its owner. Once there is an owner the link does nothing. */
+export async function claimOwner(id: number, code: string) {
+  const want = process.env.OWNER_CODE;
+  const h = (s: string) => createHash("sha256").update(s).digest();
+  if (!want || !timingSafeEqual(h(code), h(want)) || (await ownerIds()).length) return false;
+  const sql = await db();
+  return (await sql`insert into owners (tg_id) select ${id} where not exists (select 1 from owners) returning tg_id`).length > 0;
+}
 
 const digest = (password: string, salt: string) => scryptSync(password, salt, 32);
 
@@ -14,12 +29,12 @@ export async function staffOf(id: number): Promise<{ role: Role; unlocked: boole
   const sql = await db();
   const [s] = await sql`select role, until > now() as unlocked from staff where tg_id = ${id}`;
   if (s) return { role: s.role, unlocked: s.unlocked };
-  return ownerIds().includes(id) ? { role: "admin", unlocked: false } : null;
+  return (await ownerIds()).includes(id) ? { role: "admin", unlocked: false } : null;
 }
 export async function staffIds(role?: Role): Promise<number[]> {
   const sql = await db();
   const rows = await sql`select tg_id::text from staff ${role ? sql`where role = ${role}` : sql``}`;
-  return [...new Set([...ownerIds(), ...rows.map((r) => Number(r.tg_id))])];
+  return [...new Set([...(await ownerIds()), ...rows.map((r) => Number(r.tg_id))])];
 }
 export async function needsSetup() {
   const sql = await db();

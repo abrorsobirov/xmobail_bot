@@ -1,8 +1,8 @@
 import { act, buttons } from "@/lib/flow";
 import type { Action, PayMethod } from "@/lib/shared";
 import { reportText } from "@/lib/report";
-import { resetPasswords, staffOf } from "@/lib/staff";
-import { ownerIds, tg } from "@/lib/telegram";
+import { claimOwner, ownerIds, resetPasswords, staffOf } from "@/lib/staff";
+import { tg } from "@/lib/telegram";
 
 export const maxDuration = 60;
 
@@ -18,12 +18,15 @@ async function onStart(chat: number, host: string) {
 }
 
 /** /admin opens the panel's password page, /hisobot sends today's report, /parol lets the owner set new passwords. */
-async function onCommand(cmd: string, from: number, chat: number, host: string) {
+async function onCommand(cmd: string, arg: string, from: number, chat: number, host: string) {
   const say = (text: string, extra = {}) => tg("sendMessage", { chat_id: chat, text, parse_mode: "HTML", ...extra });
+  const panel = { reply_markup: { inline_keyboard: [[{ text: "🔐 Boshqaruvni ochish", web_app: { url: `${site(host)}/?panel=1` } }]] } };
+  if (cmd === "/start" && arg && (await claimOwner(from, arg)))
+    return say("✅ Siz do'kon egasi sifatida belgilandingiz. Buyurtma, ariza va kunlik hisobotlar shu yerga keladi.\n\nEndi admin va kassir uchun parol qo'ying:", panel);
   if (cmd === "/start") return onStart(chat, host);
-  if (cmd === "/admin") return say("Boshqaruv bo'limiga kirish uchun parol kerak.", { reply_markup: { inline_keyboard: [[{ text: "🔐 Boshqaruvni ochish", web_app: { url: `${site(host)}/?panel=1` } }]] } });
+  if (cmd === "/admin") return say("Boshqaruv bo'limiga kirish uchun parol kerak.", panel);
   if (cmd === "/hisobot" && (await staffOf(from))?.role === "admin") return say(await reportText());
-  if (cmd === "/parol" && ownerIds().includes(from)) {
+  if (cmd === "/parol" && (await ownerIds()).includes(from)) {
     await resetPasswords();
     return say("Eski parollar bekor qilindi. /admin orqali yangi admin va kassir parolini qo'ying.");
   }
@@ -49,7 +52,7 @@ export async function POST(req: Request) {
   try {
     const m = u?.message;
     if (u?.callback_query) await onButton(u.callback_query);
-    else if (m?.chat?.type === "private" && typeof m.text === "string" && m.text.startsWith("/")) await onCommand(m.text.split(/[\s@]/)[0], m.from.id, m.chat.id, new URL(req.url).host);
+    else if (m?.chat?.type === "private" && typeof m.text === "string" && m.text.startsWith("/")) await onCommand(m.text.split(/[\s@]/)[0], m.text.split(/\s+/)[1] ?? "", m.from.id, m.chat.id, new URL(req.url).host);
   } catch (e) { console.error((e as Error).message); }
   return new Response("ok");
 }

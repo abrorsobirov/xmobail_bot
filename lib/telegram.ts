@@ -17,9 +17,6 @@ export function verifyInitData(raw: string, token: string, now = Date.now() / 10
   try { const u = JSON.parse(p.get("user") ?? "null"); return typeof u?.id === "number" ? u : null; } catch { return null; }
 }
 
-/** The shop's owner: always an admin, and the only one who can set or reset the panel passwords from the bot. */
-export const ownerIds = () => (process.env.ADMIN_IDS ?? "").split(",").map((s) => Number(s.trim())).filter(Boolean);
-
 export function userFrom(req: Request): TgUser | null {
   const raw = req.headers.get("x-init-data") ?? "";
   if (raw && process.env.BOT_TOKEN) return verifyInitData(raw, process.env.BOT_TOKEN);

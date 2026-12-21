@@ -1,10 +1,9 @@
 import { handler, HttpError, need } from "@/lib/http";
-import { login, needsSetup, setPasswords, staffOf } from "@/lib/staff";
-import { ownerIds } from "@/lib/telegram";
+import { login, needsSetup, ownerIds, setPasswords, staffOf } from "@/lib/staff";
 
 export const GET = handler(async (_req, { user }) => {
   const s = await staffOf(user.id);
-  return { role: s?.unlocked ? s.role : null, setup: ownerIds().includes(user.id) && (await needsSetup()) };
+  return { role: s?.unlocked ? s.role : null, setup: (await ownerIds()).includes(user.id) && (await needsSetup()) };
 });
 
 export const POST = handler(async (req, { user }) => {
@@ -13,7 +12,7 @@ export const POST = handler(async (req, { user }) => {
   need(b.action === "set");
   for (const k of ["admin", "cashier"]) need(b[k] === undefined || typeof b[k] === "string");
   if (await needsSetup()) {
-    if (!ownerIds().includes(user.id)) throw new HttpError(403, "forbidden");
+    if (!(await ownerIds()).includes(user.id)) throw new HttpError(403, "forbidden");
     need(b.admin && b.cashier, "short");
   } else {
     const s = await staffOf(user.id);

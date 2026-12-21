@@ -2,7 +2,8 @@
 
 Telegram mini app for a phone and accessories shop in Russia (prices in rubles). The owner, Abror, writes Uzbek and does not program: explain anything they must do step by step, in simple Uzbek.
 
-- Vercel project name: **xmobail**
+- Vercel project name: **xmobail**, production address: https://xmobail.vercel.app
+- Bot: @x_mobail_bot
 - Stack: Next.js (App Router), Postgres (Neon, through the Vercel Marketplace), Telegram Bot API. No other services.
 
 ## Deploy
@@ -25,7 +26,8 @@ There is no automatic deploy from GitHub. Never commit tokens or write them in t
 | Name | What it is |
 | --- | --- |
 | `BOT_TOKEN` | Bot token from @BotFather |
-| `ADMIN_IDS` | The owner's numeric Telegram id, comma-separated if several |
+| `OWNER_CODE` | One-time code: the first person to open `t.me/x_mobail_bot?start=<code>` becomes the owner (stored in the `owners` table) |
+| `ADMIN_IDS` | Optional extra owners' numeric Telegram ids, comma-separated |
 | `WEBHOOK_SECRET` | Random string; Telegram sends it with every update |
 | `CRON_SECRET` | Random string; Vercel sends it with the daily report job |
 | `DATABASE_URL` | Set by the Neon integration |
