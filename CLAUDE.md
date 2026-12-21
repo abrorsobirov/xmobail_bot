@@ -42,6 +42,7 @@ A changed value takes effect only after a new deploy. After changing `BOT_TOKEN`
 ## Rules that are easy to break
 
 - One look only: black and silver, chosen by Abror; there is no light theme.
+- The shop has three sections (`SECTIONS`): new phones, used phones (b/u), accessories. Phones carry a `condition` and a `brand`; search covers all sections.
 - Identity photos (face, passport, registration, migration card) are never stored: `app/api/orders/route.ts` sends them to staff in Telegram and forgets them.
 - Documents and the face are live camera only. The Amina screenshot is the only picture taken from the gallery.
 - Installments: 50% up front, the rest in 3 monthly payments (`plan` in `lib/shared.ts`). The debt is written when staff record the 50%, not on approval.

@@ -1,5 +1,13 @@
 export const CATEGORIES = ["phones", "headphones", "chargers", "powerbanks", "cases", "watches"] as const;
 export type Category = (typeof CATEGORIES)[number];
+/** The shop's three top-level sections. Phones are split by condition, then by brand; accessories by category. */
+export const SECTIONS = ["new", "used", "accessories"] as const;
+export type Section = (typeof SECTIONS)[number];
+export type Condition = "new" | "used";
+export const OTHER = "Other";
+export const BRANDS = ["Samsung", "Apple", "Xiaomi", "Honor", "Huawei", "Realme", "Tecno", "Infinix", OTHER] as const;
+export const sectionOf = (p: { category: string; condition: Condition }): Section => (p.category === "phones" ? p.condition : "accessories");
+
 export const STATUSES = ["new", "confirmed", "active", "done", "cancelled"] as const;
 export type Status = (typeof STATUSES)[number];
 export type PayType = "cash" | "installment";
@@ -19,7 +27,7 @@ export type Payment = { n: number; due: string; amount: number; paid_at: string 
 export type Action = "approve" | "reject" | "down" | "deliver" | "reopen";
 
 export type Product = {
-  id: number; category: Category; name: string; description: string;
+  id: number; category: Category; brand: string; condition: Condition; name: string; description: string;
   price_cash: number; price_installment: number; in_stock: boolean; is_sample: boolean; images: number[];
 };
 export type Unit = { id: number; imei: string; brand: string; model: string; note: string; added_at: string };

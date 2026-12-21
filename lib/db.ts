@@ -33,6 +33,8 @@ async function init() {
       price_cash integer not null, price_installment integer not null, in_stock boolean not null default true,
       is_sample boolean not null default false, images integer[] not null default '{}',
       created_at timestamptz not null default now())`;
+    await tx`alter table products add column if not exists brand text not null default ''`;
+    await tx`alter table products add column if not exists condition text not null default 'new'`;
     await tx`create table if not exists images (id serial primary key, mime text not null, data bytea not null)`;
     await tx`create table if not exists orders (
       id serial primary key, request_id text not null unique, tg_id bigint not null, tg_name text not null default '',
@@ -59,6 +61,9 @@ async function init() {
       for (const [category, name, description, cash, inst] of SAMPLES)
         await tx`insert into products (category, name, description, price_cash, price_installment, is_sample)
           values (${category}, ${name}, ${description}, ${cash}, ${inst}, true)`;
+    // Phones saved before brands existed; anything unrecognised lands under "other".
+    await tx`update products set brand = case when name ilike '%iphone%' or name ilike '%apple%' then 'Apple' when name ilike '%samsung%' or name ilike '%galaxy%' then 'Samsung'
+      when name ilike '%redmi%' or name ilike '%xiaomi%' or name ilike '%poco%' then 'Xiaomi' else 'Other' end where category = 'phones' and brand = ''`;
   });
 }
 
@@ -76,6 +81,6 @@ export async function getSettings(): Promise<Settings> {
 
 export async function getProducts(): Promise<Product[]> {
   const sql = await db();
-  return (await sql`select id, category, name, description, price_cash, price_installment, in_stock, is_sample, images
+  return (await sql`select id, category, brand, condition, name, description, price_cash, price_installment, in_stock, is_sample, images
     from products order by in_stock desc, (category = 'phones') desc, id desc`) as unknown as Product[];
 }

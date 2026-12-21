@@ -1,17 +1,19 @@
 import { db } from "@/lib/db";
 import { handler, need } from "@/lib/http";
-import { CATEGORIES } from "@/lib/shared";
+import { BRANDS, CATEGORIES } from "@/lib/shared";
 
 const price = (v: unknown) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= 2_000_000_000;
 
 export const POST = handler(async (req) => {
   const b = await req.json();
   need(CATEGORIES.includes(b.category) && typeof b.name === "string" && b.name.trim());
+  const phone = b.category === "phones";
+  if (phone) need(BRANDS.includes(b.brand) && ["new", "used"].includes(b.condition));
   need(price(b.price_cash) && price(b.price_installment));
   need(Array.isArray(b.images) && b.images.length <= 6 && b.images.every(Number.isInteger));
   const sql = await db();
   const row = {
-    category: b.category as string, name: b.name.trim().slice(0, 120), description: String(b.description ?? "").trim().slice(0, 2000),
+    category: b.category as string, brand: (phone ? b.brand : "") as string, condition: (phone ? b.condition : "new") as string, name: b.name.trim().slice(0, 120), description: String(b.description ?? "").trim().slice(0, 2000),
     price_cash: b.price_cash as number, price_installment: b.price_installment as number,
     in_stock: b.in_stock !== false, is_sample: false, images: b.images as number[],
   };

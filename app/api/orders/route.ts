@@ -75,10 +75,10 @@ export const POST = handler(async (req, { user }) => {
     need(Number.isInteger(i?.id) && Number.isInteger(i?.qty) && i.qty >= 1 && i.qty <= 20);
     want.set(i.id, i.qty);
   }
-  const rows = await sql`select id, name, price_cash, price_installment from products where in_stock and id in ${sql([...want.keys()])}`;
+  const rows = await sql`select id, name, category, condition, price_cash, price_installment from products where in_stock and id in ${sql([...want.keys()])}`;
   if (rows.length !== want.size) throw new HttpError(409, "stock");
   const items: OrderItem[] = rows.map((p) => ({
-    id: p.id, name: p.name, price: pay === "cash" ? p.price_cash : p.price_installment, qty: want.get(p.id)!,
+    id: p.id, name: p.category === "phones" && p.condition === "used" ? `${p.name} (b/u)` : p.name, price: pay === "cash" ? p.price_cash : p.price_installment, qty: want.get(p.id)!,
   }));
   const total = items.reduce((s, i) => s + i.price * i.qty, 0);
   // The customer must have seen the price they are ordering at.
