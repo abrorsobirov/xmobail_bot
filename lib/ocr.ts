@@ -14,6 +14,8 @@ export async function checkScreenshot(image: Buffer, last: string, first: string
   try {
     const text = await Promise.race([read(image), new Promise<string>((_, no) => setTimeout(() => no(new Error("ocr timeout")), 30_000))]);
     if (text.replace(/[^\p{L}]/gu, "").length < 15) return "unread";
-    return nameInText(last, text) && nameInText(first, text) ? "match" : "differ";
+    const result = nameInText(last, text) && nameInText(first, text) ? "match" : "differ";
+    console.info("ocr:", result);
+    return result;
   } catch (e) { console.error("ocr:", (e as Error).message); return "unread"; }
 }
