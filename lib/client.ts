@@ -1,5 +1,8 @@
 export const wa = (): any => (typeof window === "undefined" ? undefined : (window as any).Telegram?.WebApp);
 
+/** Telegram on a computer has no GPS and often no camera, so an installment application has to be made on a phone. */
+export const onComputer = () => !!wa()?.initData && !["android", "android_x", "ios"].includes(wa()?.platform);
+
 export class ApiError extends Error {}
 export async function api<R = any>(path: string, init: RequestInit = {}): Promise<R> {
   let r: Response;

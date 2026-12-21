@@ -53,4 +53,5 @@ A changed value takes effect only after a new deploy. After changing `BOT_TOKEN`
 - Shop installments have their own number of months and first payment. They are saved as an order with `tg_id = 0` and `details.source = "shop"`, so nobody is messaged but staff.
 - Tables are created on first use in `lib/db.ts` with `create table if not exists`; a changed column needs its own `alter table`.
 - IMEI model names come from `data/tac.tsv.gz` (rebuild with `scripts/build-tac.py`); names the owner types are remembered in `tac_names` and win.
+- `GET /api/cron/status` with `Authorization: Bearer $CRON_SECRET` returns counts (owners, passwords, staff, orders) for finding out what the owner has done.
 - Bot commands: `/start`, `/admin` (panel), `/hisobot` (today's report, admin), `/parol` (owner resets both panel passwords).
