@@ -1,9 +1,10 @@
 "use client";
-import { createContext, useContext, useEffect, useId } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import type { Category, OrderItem, PayType, Product, Settings } from "@/lib/shared";
 import { money, plan } from "@/lib/shared";
 import type { Lang, T } from "@/lib/i18n";
-import { wa } from "@/lib/client";
+import { buzz, wa } from "@/lib/client";
 
 export type Cart = Record<number, number>;
 export type Ctx = {
@@ -82,6 +83,32 @@ export function Field({ label, value, onChange, error, area, ...rest }: {
       {area ? <textarea id={id} value={value} maxLength={2000} onChange={(e) => onChange(e.target.value)} />
         : <input {...rest} id={id} value={value} aria-invalid={!!error} aria-describedby={error ? `${id}e` : undefined} onChange={(e) => onChange(e.target.value)} />}
       {error && <em id={`${id}e`}>{error}</em>}
+    </div>
+  );
+}
+
+/** One field that opens a list of choices below it and closes once one is picked. */
+export function Picker<T extends string>({ label, placeholder, value, options, onChange, error }: {
+  label: string; placeholder: string; value?: T; options: { id: T; name: string }[]; onChange: (v: T) => void; error?: string;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const current = options.find((o) => o.id === value);
+  return (
+    <div className={`field${error ? " err" : ""}`} onKeyDown={(e) => { if (e.key === "Escape" && open) { setOpen(false); button.current?.focus(); } }}>
+      <span id={`${id}l`}>{label}</span>
+      <div className="picker">
+        <button ref={button} type="button" id={`${id}b`} className="picker-top" aria-expanded={open} aria-controls={`${id}o`} aria-labelledby={`${id}l ${id}b`}
+          aria-describedby={error ? `${id}e` : undefined} onClick={() => { buzz(); setOpen(!open); }}>
+          <span className={current ? "" : "mut"}>{current?.name ?? placeholder}</span><ChevronDown size={20} aria-hidden />
+        </button>
+        {open && <div id={`${id}o`} className="picker-list" role="group" aria-labelledby={`${id}l`}>{options.map((o) =>
+          <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => { buzz(); onChange(o.id); setOpen(false); button.current?.focus({ preventScroll: true }); }}>
+            <span>{o.name}</span>{o.id === value && <Check size={18} aria-hidden />}
+          </button>)}</div>}
+      </div>
+      {error && <em id={`${id}e`} role="alert">{error}</em>}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, ArrowLeft, Camera as CamIcon, Check, Image as ImageIcon, LoaderCircle, ScanFace } from "lucide-react";
 import { CITIZENSHIPS, docsFor, LOCATION_REQUIRED, money, PASSPORT_FIELDS, passportProblems, validPhone, type Doc, type RegVia } from "@/lib/shared";
 import { api, buzz, newId, onComputer, send, toJpeg, wa } from "@/lib/client";
-import { dayText, Field, PlanCard, useApp, useBack } from "./ui";
+import { dayText, Field, Picker, PlanCard, useApp, useBack } from "./ui";
 import { useLines } from "./CartView";
 import { Camera } from "./Camera";
 import { loadFaceDetector } from "@/lib/face";
@@ -143,10 +143,9 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
       {step === "pass" && <>
         {onComputer() && <p className="note" role="alert">{t.onPhone}</p>}
         <div className="stack">
-          <h2>{t.citizenship}</h2>
-          <div className="picks" role="group" aria-label={t.citizenship}>{CITIZENSHIPS.map((c) =>
-            <button key={c} className="chip" aria-pressed={d.citizenship === c} onClick={() => { buzz(); setD((x) => ({ ...x, citizenship: c })); }}>{t[`c_${c}`]}</button>)}</div>
-          {tried && problems.citizenship && <p className="note" role="alert">{t.citizenship}: {problems.citizenship}</p>}
+          <Picker label={t.citizenship} placeholder={t.pickCountry} value={d.citizenship as (typeof CITIZENSHIPS)[number] | undefined}
+            options={CITIZENSHIPS.map((c) => ({ id: c, name: t[`c_${c}`] }))}
+            onChange={(c) => setD((x) => ({ ...x, citizenship: c }))} error={tried ? problems.citizenship : undefined} />
           {d.citizenship === "other" && f("citizenship_other", t.citizenship_other)}
         </div>
         <div className="stack">

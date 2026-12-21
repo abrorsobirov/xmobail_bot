@@ -77,3 +77,6 @@ a.tel{color:var(--acc-ink);font-weight:600;text-decoration:none}
 .vh{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden;clip-path:inset(50%)}
 @keyframes pulse{to{opacity:.5}}@keyframes up{from{opacity:0;transform:translateY(8px)}}@keyframes spin{to{transform:rotate(1turn)}}.spin{animation:spin .8s linear infinite}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.picker{border:1.5px solid var(--line);border-radius:15px;background:var(--card);overflow:hidden}.picker:has([aria-expanded=true]){border-color:var(--acc)}.field.err .picker{border-color:var(--bad)}
+.picker button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:50px;padding:12px 15px;text-align:left}.picker button:focus-visible{outline-offset:-3px}
+.picker-top svg{color:var(--mut);transition:transform .18s}.picker-top[aria-expanded=true] svg{transform:rotate(180deg)}.picker-list button{border-top:1px solid var(--line)}.picker-list [aria-pressed=true]{background:var(--acc-soft);font-weight:600}
