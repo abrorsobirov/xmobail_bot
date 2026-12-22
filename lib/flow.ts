@@ -125,7 +125,7 @@ export async function act(id: number, action: Action, method: PayMethod = "cash"
       returning tg_id::text, pay_type, total, details`;
     if (o && action === "down") {
       const p = plan(o.total);
-      await writePayments(tx, id, p.down, p.parts, method, Number(done.details.pay_day));
+      await writePayments(tx, id, p.down, p.parts, method, Number(o.details.pay_day));
     }
     return o;
   });
