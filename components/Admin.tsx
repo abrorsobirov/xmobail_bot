@@ -80,7 +80,7 @@ function Panel({ role, onDeep, onOut }: { role: Role; onDeep: (v: boolean) => vo
   return (
     <div className="stack">
       <div className="row between"><h1>Boshqaruv</h1><div className="row" style={{ gap: 8 }}><span className="tag">{role === "admin" ? "Admin" : "Kassir"}</span><button className="lang" onClick={out}>Chiqish</button></div></div>
-      <div className="chips">{tabs.map((k) => <button key={k} className="chip" aria-pressed={tab === k} onClick={() => { buzz(); setTab(k); }}>{TABS[k]}</button>)}</div>
+      <div className="picks">{tabs.map((k) => <button key={k} className="chip" aria-pressed={tab === k} onClick={() => { buzz(); setTab(k); }}>{TABS[k]}</button>)}</div>
       {tab === "orders" && <AdminOrders key="o" />}
       {tab === "sell" && <Sell />}
       {tab === "debts" && <AdminOrders key="d" debts />}
