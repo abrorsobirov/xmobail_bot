@@ -20,7 +20,7 @@ export const buzz = (kind: "tap" | "ok" | "bad" = "tap") => {
   try { kind === "tap" ? h?.impactOccurred("light") : h?.notificationOccurred(kind === "ok" ? "success" : "error"); } catch {}
 };
 
-/** Re-encodes to a JPEG that fits the server's per-photo limit, so six of them stay under the host's request cap. */
+/** Re-encodes to a JPEG that fits the server's per-photo limit, so eight of them stay under the host's 4.5 MB request cap. */
 export async function toJpeg(src: CanvasImageSource, w: number, h: number, max = 1600, mirror = false): Promise<Blob> {
   const k = Math.min(1, max / Math.max(w, h));
   const c = document.createElement("canvas");
@@ -29,9 +29,9 @@ export async function toJpeg(src: CanvasImageSource, w: number, h: number, max =
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
   if (mirror) { g.translate(c.width, 0); g.scale(-1, 1); }
   g.drawImage(src, 0, 0, c.width, c.height);
-  for (const q of [0.85, 0.7, 0.5]) {
+  for (const q of [0.85, 0.7, 0.5, 0.35]) {
     const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", q));
-    if (b && (b.size < 650_000 || q === 0.5)) return b;
+    if (b && (b.size < 520_000 || q === 0.35)) return b;
   }
   throw new Error("encode");
 }

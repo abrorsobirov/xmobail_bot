@@ -44,10 +44,13 @@ A changed value takes effect only after a new deploy. After changing `BOT_TOKEN`
 - One look only: black and silver, chosen by Abror; there is no light theme.
 - The logo is the shop's sign in a circle: `public/logo.webp` (header), `app/icon.png`. The same picture is the bot's profile photo, set with the Bot API method `setMyProfilePhoto`.
 - The shop has three sections (`SECTIONS`): new phones, used phones (b/u), accessories. Phones carry a `condition` and a `brand`; search covers all sections.
-- Identity photos (face, passport, registration, migration card), citizenship, location and typed passport details are never stored: `app/api/orders/route.ts` sends them to staff in Telegram and forgets them.
+- Identity photos (face, passport, registration, migration card, patent), citizenship, location and typed passport details are never stored: `app/api/orders/route.ts` sends them to staff in Telegram and forgets them.
 - Documents and the face are live camera only. The Amina screenshot is the only picture taken from the gallery.
 - An installment application needs the customer's location (`LOCATION_REQUIRED` in `lib/shared.ts`); a refusal is reported to the admin and nothing is sent.
 - Russian citizens are not asked for the migration card or Amina (`docsFor`); passport, face and registration stay.
+- Citizenship is Uzbekistan, Tajikistan, Kyrgyzstan, Kazakhstan, Turkmenistan or Russia (`CITIZENSHIPS`); Abror wants no others and no free text.
+- The work patent (front and back, live camera) is asked only of citizens who work in Russia on a patent: Uzbekistan and Tajikistan (`needsPatent`). `Patentim yo'q` lets the application through and staff see it in the bot message.
+- An application carries up to 8 photos and Vercel accepts 4.5 MB per request, so `toJpeg` keeps each under about 520 KB.
 - Installments: 50% up front, the rest in 3 monthly payments (`plan` in `lib/shared.ts`). The debt is written when staff record the 50%, not on approval.
 - `Rozilik` and other staff actions go through `lib/flow.ts` from both the bot and the panel; each checks the current status, so a repeated tap does nothing.
 - Stock and reports are for the admin only; cashiers see orders and debts, and sell a phone by the last 4 digits of its IMEI (`Sotish`, `app/api/admin/sell`).

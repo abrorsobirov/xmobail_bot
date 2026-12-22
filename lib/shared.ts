@@ -16,18 +16,21 @@ export const MONTHS = 3;
 export const DOWN_PERCENT = 50;
 
 export type RegVia = "paper" | "amina";
-export type Doc = "face" | "passport" | "registration_front" | "registration_back" | "amina" | "migration_front" | "migration_back";
+export type Doc = "face" | "passport" | "registration_front" | "registration_back" | "amina" | "migration_front" | "migration_back" | "patent_front" | "patent_back";
+/** Countries whose citizens work in Russia on a patent. Kyrgyzstan and Kazakhstan (EAEU) need none, and Turkmenistan has a visa regime. */
+export const needsPatent = (citizenship?: string) => ["uz", "tj"].includes(citizenship ?? "");
 /** Pictures needed for an installment application, in order. Russian citizens have no migration card and do not use Amina. */
-export const docsFor = (via: RegVia, citizenship?: string): Doc[] => [
+export const docsFor = (via: RegVia, citizenship?: string, patent = true): Doc[] => [
   "face", "passport",
   ...(via === "amina" && citizenship !== "ru" ? ["amina" as const] : ["registration_front" as const, "registration_back" as const]),
   ...(citizenship === "ru" ? [] : ["migration_front" as const, "migration_back" as const]),
+  ...(patent && needsPatent(citizenship) ? ["patent_front" as const, "patent_back" as const] : []),
 ];
 /** Abror's rule: without a location the application is not accepted. Set to false to accept it with a note instead. */
 export const LOCATION_REQUIRED = true;
-export const CITIZENSHIPS = ["uz", "tj", "kg", "kz", "tm", "ru", "other"] as const;
+export const CITIZENSHIPS = ["uz", "tj", "kg", "kz", "tm", "ru"] as const;
 export const PASSPORT_FIELDS = ["passport_number", "birth_date", "passport_issued", "passport_expires", "passport_by"] as const;
-export type PassportField = "citizenship" | "citizenship_other" | (typeof PASSPORT_FIELDS)[number];
+export type PassportField = "citizenship" | (typeof PASSPORT_FIELDS)[number];
 /** What is wrong with the typed passport details, by field. A Russian internal passport has no expiry date. */
 export function passportProblems(d: Record<string, string | undefined>, today: string) {
   const out: Partial<Record<PassportField, "required" | "e_passport" | "e_date" | "e_expired">> = {};
@@ -37,7 +40,6 @@ export function passportProblems(d: Record<string, string | undefined>, today: s
     else if (!/^\d{4}-\d\d-\d\d$/.test(v) || Number.isNaN(Date.parse(v)) || v < "1900-01-01" || v > "2100-01-01") out[k] = "e_date";
   };
   if (!(CITIZENSHIPS as readonly string[]).includes(d.citizenship ?? "")) out.citizenship = "required";
-  if (d.citizenship === "other" && !d.citizenship_other?.trim()) out.citizenship_other = "required";
   if (!d.passport_number?.trim()) out.passport_number = "required";
   else if (!/^[\p{L}\d]{5,16}$/u.test(d.passport_number.replace(/[\s№-]/g, ""))) out.passport_number = "e_passport";
   if (!d.passport_by?.trim()) out.passport_by = "required";

@@ -5,7 +5,7 @@ import { handler, HttpError, need } from "@/lib/http";
 import { todayMoscow } from "@/lib/report";
 import { staffIds } from "@/lib/staff";
 import { esc, tg } from "@/lib/telegram";
-import { docsFor, LOCATION_REQUIRED, money, MONTHS, PASSPORT_FIELDS, passportProblems, plan, validPhone, type OrderItem, type PayType, type RegVia } from "@/lib/shared";
+import { docsFor, LOCATION_REQUIRED, money, MONTHS, needsPatent, PASSPORT_FIELDS, passportProblems, plan, validPhone, type OrderItem, type PayType, type RegVia } from "@/lib/shared";
 
 export const maxDuration = 60;
 
@@ -23,6 +23,7 @@ const REQUIRED = {
 const DOC_LABELS: Record<string, string> = {
   face: "Yuzi", amina: "Amina registratsiyasi", passport: "Pasport", registration_front: "Registratsiya (old)", registration_back: "Registratsiya (orqa)",
   migration_front: "Migratsion karta (old)", migration_back: "Migratsion karta (orqa)",
+  patent_front: "Patent (old)", patent_back: "Patent (orqa)",
 };
 
 const COUNTRY: Record<string, string> = { uz: "O'zbekiston", tj: "Tojikiston", kg: "Qirg'iziston", kz: "Qozog'iston", tm: "Turkmaniston", ru: "Rossiya" };
@@ -62,7 +63,7 @@ export const POST = handler(async (req, { user }) => {
   let place = "📍 Joylashuv berilmadi";
   if (pay === "installment") {
     need(input.consent === true, "fields");
-    for (const k of ["citizenship", "citizenship_other", ...PASSPORT_FIELDS]) {
+    for (const k of ["citizenship", ...PASSPORT_FIELDS]) {
       const v = input.details?.[k];
       if (typeof v === "string") pass[k] = v.trim().slice(0, 200);
     }
@@ -74,7 +75,7 @@ export const POST = handler(async (req, { user }) => {
     } else need(!LOCATION_REQUIRED, "location");
     const via: RegVia = input.reg_via === "amina" && pass.citizenship !== "ru" ? "amina" : "paper";
     d.reg_via = via;
-    for (const k of docsFor(via, pass.citizenship)) {
+    for (const k of docsFor(via, pass.citizenship, input.patent !== false)) {
       const f = form.get(k);
       need(f instanceof Blob && f.type === "image/jpeg" && f.size > 1000 && f.size < 900_000, "photos");
       photos.push([k, f as Blob]);
@@ -120,10 +121,11 @@ export const POST = handler(async (req, { user }) => {
     ...(pay === "installment" ? [`Boshlang'ich to'lov: ${m(p.down)}`, `Oyiga: ${m(p.monthly)}`] : []), "",
     `👤 ${esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "))}`,
     `📞 ${esc(d.phone)}`,
-    ...(pass.citizenship ? ["", `🌍 Fuqaroligi: ${esc(COUNTRY[pass.citizenship] ?? pass.citizenship_other)}`, `🪪 Pasport: ${esc(pass.passport_number.toUpperCase())}`, `Tug'ilgan sana: ${dmy(pass.birth_date)}`,
+    ...(pass.citizenship ? ["", `🌍 Fuqaroligi: ${esc(COUNTRY[pass.citizenship]!)}`, `🪪 Pasport: ${esc(pass.passport_number.toUpperCase())}`, `Tug'ilgan sana: ${dmy(pass.birth_date)}`,
       `Berilgan: ${dmy(pass.passport_issued)}, ${esc(pass.passport_by)}`, ...(pass.citizenship === "ru" ? [] : [`Amal qiladi: ${dmy(pass.passport_expires)} gacha`]), ""] : []),
     ...(d.extra_phone ? [`📞 Qo'shimcha: ${esc(d.extra_name)}, ${esc(d.extra_phone)}`] : []),
     ...(d.uz_phone ? [`🇺🇿 O'zbekistonda: ${esc(d.uz_name)}, ${esc(d.uz_phone)}`] : []),
+    ...(pay === "installment" && needsPatent(pass.citizenship) ? [input.patent === false ? "⚠️ Patenti yo'q dedi" : "📄 Patent rasmlari yuborildi"] : []),
     ...(pay === "installment" ? [place] : []),
     ...(d.amina ? [AMINA[d.amina]] : []),
     d.delivery === "delivery" ? `🚚 Yetkazish: ${esc(d.address)}` : "🏬 Olib ketadi",

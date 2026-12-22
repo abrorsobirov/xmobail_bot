@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, ArrowLeft, Camera as CamIcon, Check, Image as ImageIcon, LoaderCircle, ScanFace } from "lucide-react";
-import { CITIZENSHIPS, docsFor, LOCATION_REQUIRED, money, PASSPORT_FIELDS, passportProblems, validPhone, type Doc, type RegVia } from "@/lib/shared";
+import { CITIZENSHIPS, docsFor, LOCATION_REQUIRED, money, needsPatent, PASSPORT_FIELDS, passportProblems, validPhone, type Doc, type RegVia } from "@/lib/shared";
 import { api, buzz, newId, onComputer, send, toJpeg, wa } from "@/lib/client";
 import { dayText, Field, Picker, PlanCard, useApp, useBack } from "./ui";
 import { useLines } from "./CartView";
@@ -27,8 +27,9 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
   const [delivery, setDelivery] = useState(false);
   const [photos, setPhotos] = useState<Partial<Record<Doc, Photo>>>({});
   const [via, setVia] = useState<RegVia>("paper");
-  const docs = docsFor(via, d.citizenship);
-    const [place, setPlace] = useState<PlaceResult | "busy" | null>(null);
+  const [patent, setPatent] = useState(true);
+  const docs = docsFor(via, d.citizenship, patent);
+  const [place, setPlace] = useState<PlaceResult | "busy" | null>(null);
   const [cam, setCam] = useState<Doc | null>(null);
   const [consent, setConsent] = useState(false);
   const [tried, setTried] = useState(false);
@@ -54,11 +55,11 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
     }
     if (step === "pass") for (const [k, e] of Object.entries(passportProblems(d, new Date().toLocaleDateString("sv-SE")))) out[k] = t[e];
     if (step === "you" && delivery && !d.address?.trim()) out.address = t.required;
-    if (step === "docs") for (const k of docsFor(via, d.citizenship)) if (!photos[k]) out[k] = t.required;
+    if (step === "docs") for (const k of docsFor(via, d.citizenship, patent)) if (!photos[k]) out[k] = t.required;
     if (step === "docs" && LOCATION_REQUIRED && (!place || typeof place === "string")) out.place = t.required;
     if (step === "review" && inst && !consent) out.consent = t.required;
     return out;
-  }, [d, delivery, photos, via, place, consent, step, pay, inst, t]);
+  }, [d, delivery, photos, via, patent, place, consent, step, pay, inst, t]);
 
   const locate = useCallback(async () => {
     setPlace("busy");
@@ -83,7 +84,7 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
     try {
       const form = new FormData();
       form.set("order", JSON.stringify({
-        request_id: requestId.current, pay_type: pay, total, consent, reg_via: via, place: place && typeof place === "object" ? place : undefined,
+        request_id: requestId.current, pay_type: pay, total, consent, reg_via: via, patent, place: place && typeof place === "object" ? place : undefined,
         items: lines.map((l) => ({ id: l.p.id, qty: l.qty })), details: { ...d, delivery: delivery ? "delivery" : "pickup" },
       }));
       if (inst) for (const k of docs) form.set(k, photos[k]!.blob, `${k}.jpg`);
@@ -146,7 +147,6 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
           <Picker label={t.citizenship} placeholder={t.pickCountry} value={d.citizenship as (typeof CITIZENSHIPS)[number] | undefined}
             options={CITIZENSHIPS.map((c) => ({ id: c, name: t[`c_${c}`] }))}
             onChange={(c) => setD((x) => ({ ...x, citizenship: c }))} error={tried ? problems.citizenship : undefined} />
-          {d.citizenship === "other" && f("citizenship_other", t.citizenship_other)}
         </div>
         <div className="stack">
           <h2>{t.passport}</h2>
@@ -199,7 +199,14 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
           <button aria-pressed={via === "paper"} onClick={() => { buzz(); setVia("paper"); }}>{t.regPaper}</button>
           <button aria-pressed={via === "amina"} onClick={() => { buzz(); setVia("amina"); }}>{t.regAmina}</button>
         </div></>}
-        {docs.slice(2).map(docRow)}
+        {docs.slice(2).filter((k) => !k.startsWith("patent")).map(docRow)}
+        {needsPatent(d.citizenship) && <><h2 style={{ marginTop: 8 }}>{t.patentAsk}</h2>
+        <div className="seg">
+          <button aria-pressed={patent} onClick={() => { buzz(); setPatent(true); }}>{t.patentYes}</button>
+          <button aria-pressed={!patent} onClick={() => { buzz(); setPatent(false); }}>{t.patentNo}</button>
+        </div>
+        {!patent && <p className="mut sm">{t.patentNote}</p>}</>}
+        {docs.filter((k) => k.startsWith("patent")).map(docRow)}
         {tried && !!Object.keys(problems).length && <p className="note" role="alert">{Object.keys(problems).join() === "place" ? t.placeWhy : t.e_photos}</p>}
       </div>}
 
@@ -212,7 +219,7 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
         <div className="card lines">
           <div><span>{t.howPay}</span><span>{inst ? t.payInst : t.payCash}</span></div>
           <div><span>{t.fullName}</span><span>{[inst && d.last_name, d.first_name, inst && d.middle_name].filter(Boolean).join(" ")}</span></div>
-          {inst && <><div><span>{t.citizenship}</span><span>{d.citizenship === "other" ? d.citizenship_other : t[`c_${d.citizenship}` as "c_uz"]}</span></div>
+          {inst && <><div><span>{t.citizenship}</span><span>{t[`c_${d.citizenship}` as "c_uz"]}</span></div>
             {PASSPORT_FIELDS.filter((k) => k !== "passport_expires" || d.citizenship !== "ru").map((k) => <div key={k}><span>{t[k]}</span><span>{/date|issued|expires/.test(k) ? dayText(d[k] ?? "") : d[k]}</span></div>)}</>}
           <div><span>{t.phone}</span><span>{d.phone}</span></div>
           {inst && <><div><span>{t.extra}</span><span>{d.extra_name}, {d.extra_phone}</span></div>
