@@ -49,8 +49,13 @@ export function passportProblems(d: Record<string, string | undefined>, today: s
   return out;
 }
 
-export type PayMethod = "cash" | "card";
-export type Payment = { n: number; due: string; amount: number; paid_at: string | null; method: PayMethod | null };
+export type PayMethod = "cash" | "card" | "sbp";
+/** As staff read it. */
+export const METHOD: Record<PayMethod, string> = { cash: "naqd", card: "karta", sbp: "SBP" };
+/** Reminders start this many days before a monthly payment. */
+export const DAYS_BEFORE = 5;
+export const BOT = "x_mobail_bot";
+export type Payment = { n: number; due: string; amount: number; paid_at: string | null; method: PayMethod | null; claimed: boolean };
 export type Action = "approve" | "reject" | "down" | "deliver" | "reopen";
 
 export type Product = {
@@ -60,7 +65,7 @@ export type Product = {
 export type Unit = { id: number; imei: string; brand: string; model: string; note: string; added_at: string };
 export type Report = {
   date: string; stock: { name: string; n: number }[]; sold: { name: string; n: number }[]; orders_new: number; orders_sold: number;
-  cash: number; card: number; debt: number; late: number;
+  cash: number; card: number; sbp: number; debt: number; late: number;
 };
 /** 15 digits whose last one is a Luhn check digit, so a mistyped number is caught before it is saved. */
 export function validImei(s: string) {
@@ -70,11 +75,13 @@ export function validImei(s: string) {
   return sum % 10 === 0;
 }
 
-export type Settings = { currency: string; phone: string; pickup_address: string; delivery: boolean };
+export type Settings = { currency: string; phone: string; pickup_address: string; delivery: boolean;
+  /** Where customers send monthly payments. Blank in what the shop screen gets; `sbp` says whether it is set up. */
+  sbp_phone: string; sbp_bank: string; sbp_name: string; sbp?: boolean };
 export type OrderItem = { id: number; name: string; price: number; qty: number };
 export type Order = {
   id: number; pay_type: PayType; items: OrderItem[]; total: number; details: Record<string, string>;
-  status: Status; created_at: string; tg_name?: string; tg_username?: string; payments: Payment[]; imeis?: string[];
+  status: Status; created_at: string; tg_name?: string; tg_username?: string; payments: Payment[]; imeis?: string[]; link?: string | null;
 };
 
 /** 50% up front; the remainder in three payments, with rounding absorbed by the last one. */

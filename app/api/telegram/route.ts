@@ -1,17 +1,17 @@
-import { act, buttons } from "@/lib/flow";
+import { act, buttons, denyClaim, linkCustomer, payMonth } from "@/lib/flow";
 import type { Action, PayMethod } from "@/lib/shared";
 import { reportText } from "@/lib/report";
 import { claimOwner, ownerIds, resetPasswords, staffOf } from "@/lib/staff";
-import { tg } from "@/lib/telegram";
+import { saveLang } from "@/lib/db";
+import { site, tg, type TgUser } from "@/lib/telegram";
 
 export const maxDuration = 60;
-
-const site = (host: string) => `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? host}`;
 
 type Buttons = { reply_markup: { inline_keyboard: { text: string; web_app: { url: string } }[][] } };
 
 /** Every private message gets an answer, so nobody is left wondering whether the bot works. */
-async function onMessage(text: string, from: number, chat: number, host: string) {
+async function onMessage(text: string, user: TgUser, chat: number, host: string) {
+  const from = user.id;
   const say = (body: string, extra: Partial<Buttons> = {}) => tg("sendMessage", { chat_id: chat, text: body, parse_mode: "HTML", ...extra });
   const shop = [{ text: "🛍 Do'konni ochish", web_app: { url: site(host) } }], manage = [{ text: "🔐 Boshqaruvni ochish", web_app: { url: `${site(host)}/?panel=1` } }];
   const keys = (...rows: Buttons["reply_markup"]["inline_keyboard"]): Buttons => ({ reply_markup: { inline_keyboard: rows } });
@@ -30,6 +30,16 @@ async function onMessage(text: string, from: number, chat: number, host: string)
     }
   }
   const staff = await staffOf(from);
+  if (cmd === "/start" && arg.startsWith("d")) {
+    // Staff often open the link themselves to look at it, which must not use it up.
+    if (staff) return say("Bu havola mijoz uchun. Uni mijozning o'zi o'z telefonida ochishi kerak.", keys(manage));
+    const r = await linkCustomer(from, [user.first_name, user.last_name].filter(Boolean).join(" "), user.username ?? "", arg);
+    if (r) note(r.ok ? "customer linked" : "bad customer link");
+    if (r?.ok) await saveLang(from, user.language_code === "ru" ? "ru" : "uz", false);
+    if (r?.ok) return say(`✅ №${r.id} muddatli to'lovingiz ulandi. To'lov kuniga 5 kun qolganda bot sizga eslatadi.\n\n✅ Рассрочка №${r.id} подключена. Бот напомнит за 5 дней до платежа.\n\n${r.list}`,
+      keys([{ text: "📒 To'lovlarim / Мои платежи", web_app: { url: `${site(host)}/?pay=${r.id}` } }]));
+    if (r) return say("Bu havola eskirgan yoki undan foydalanilgan. Do'kon xodimidan yangisini so'rang.\n\nЭта ссылка уже использована. Обратитесь к сотруднику магазина.", keys(shop));
+  }
   if (cmd === "/hisobot" && staff?.role === "admin") return say(await reportText());
   if (cmd === "/parol" && (await ownerIds()).includes(from)) {
     await resetPasswords();
@@ -53,6 +63,18 @@ async function onButton(q: any) {
   const answer = (text: string) => tg("answerCallbackQuery", { callback_query_id: q.id, text });
   if (!(await staffOf(q.from.id))) return answer("Bu tugma faqat do'kon xodimlari uchun");
   const m = /^(approve|reject|down|deliver):(\d{1,9})(?::(cash|card))?$/.exec(q.data ?? "");
+  const month = /^(month|nopay):(\d{1,9}):(\d{1,2})$/.exec(q.data ?? "");
+  if (month) {
+    const [id, n, paid] = [Number(month[2]), Number(month[3]), month[1] === "month"];
+    const r = paid ? await payMonth(id, n, "sbp") : await denyClaim(id, n);
+    await answer(!r.changed ? "Bu to'lov bo'yicha allaqachon javob berilgan" : r.notified ? "Bajarildi, mijozga xabar yuborildi" : "Bajarildi. Mijozga xabar bormadi, qo'ng'iroq qiling");
+    if (q.message) {
+      const edit = { chat_id: q.message.chat.id, message_id: q.message.message_id };
+      const body = q.message.text ?? q.message.caption, field = q.message.text ? "text" : "caption";
+      await (r.changed && body ? tg(q.message.text ? "editMessageText" : "editMessageCaption", { ...edit, [field]: `${body}\n\n${paid ? "✅ Pul keldi, to'lov yozildi" : "❌ Pul kelmadi"}` }) : tg("editMessageReplyMarkup", edit)).catch(() => {});
+    }
+    return;
+  }
   if (!m) return answer("Noma'lum tugma");
   const id = Number(m[2]);
   const r = await act(id, m[1] as Action, m[3] as PayMethod | undefined);
@@ -69,7 +91,7 @@ export async function POST(req: Request) {
   try {
     const m = u?.message;
     if (u?.callback_query) await onButton(u.callback_query);
-    else if (m?.chat?.type === "private" && m.from) await onMessage(typeof m.text === "string" ? m.text : "", m.from.id, m.chat.id, new URL(req.url).host);
+    else if (m?.chat?.type === "private" && m.from) await onMessage(typeof m.text === "string" ? m.text : "", m.from, m.chat.id, new URL(req.url).host);
   } catch (e) { console.error((e as Error).message); }
   return new Response("ok");
 }

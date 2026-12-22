@@ -11,7 +11,7 @@ export async function report(date: string): Promise<Report> {
   const [stock, sold, [orders], money_in, [debt]] = [
     await sql`select brand, model, count(*)::int as n from units where sold_at is null group by 1, 2 order by n desc, 1, 2`,
     await sql`select brand, model, count(*)::int as n from units where ${on("sold_at")} group by 1, 2 order by n desc, 1, 2`,
-    await sql`select count(*) filter (where ${on("created_at")})::int as created, count(*) filter (where ${on("sold_at")})::int as sold from orders where tg_id <> 0`,
+    await sql`select count(*) filter (where ${on("created_at")})::int as created, count(*) filter (where ${on("sold_at")})::int as sold from orders where details->>'source' is distinct from 'shop'`,
     await sql`select method, sum(amount)::float as sum from (
         select method, amount from payments where ${on("paid_at")}
         union all select 'cash', total from orders where pay_type = 'cash' and ${on("sold_at")}
@@ -21,7 +21,7 @@ export async function report(date: string): Promise<Report> {
   ];
   const got = (m: string) => (money_in.find((r) => r.method === m)?.sum as number) ?? 0;
   const list = (rows: readonly any[]) => rows.map((r) => ({ name: `${r.brand} ${r.model}`, n: r.n as number }));
-  return { date, stock: list(stock), sold: list(sold), orders_new: orders.created, orders_sold: orders.sold, cash: got("cash"), card: got("card"), debt: debt.total, late: debt.late };
+  return { date, stock: list(stock), sold: list(sold), orders_new: orders.created, orders_sold: orders.sold, cash: got("cash"), card: got("card"), sbp: got("sbp"), debt: debt.total, late: debt.late };
 }
 
 export async function reportText(date = todayMoscow()) {
@@ -32,6 +32,6 @@ export async function reportText(date = todayMoscow()) {
     `📱 Omborda: <b>${sum(r.stock)} ta telefon</b>`, ...lines(r.stock), "",
     `✅ Bugun sotildi: <b>${sum(r.sold)} ta telefon</b>`, ...lines(r.sold), "",
     `🛒 Yangi buyurtma va ariza: ${r.orders_new}`, `📦 Topshirilgan buyurtma: ${r.orders_sold}`, "",
-    `💵 Naqd tushum: ${m(r.cash)}`, `💳 Karta orqali: ${m(r.card)}`, `<b>Jami tushum: ${m(r.cash + r.card)}</b>`, "",
+    `💵 Naqd tushum: ${m(r.cash)}`, `💳 Karta orqali: ${m(r.card)}`, `📲 SBP orqali: ${m(r.sbp)}`, `<b>Jami tushum: ${m(r.cash + r.card + r.sbp)}</b>`, "",
     `📒 Mijozlar qarzi: ${m(r.debt)}`, ...(r.late ? [`⚠️ To'lovi kechikkanlar: ${r.late}`] : [])].join("\n");
 }

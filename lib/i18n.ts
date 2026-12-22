@@ -25,6 +25,9 @@ const uz = {
   sent: "Buyurtma qabul qilindi", sentHint: "Tez orada siz bilan bog'lanamiz. Holatini Buyurtmalar bo'limida ko'rasiz.", sentApp: "Ariza qabul qilindi", sentAppHint: "1 ish kuni ichida siz bilan bog'lanishadi.", see: "Buyurtmalarni ko'rish",
   e_fields: "Belgilangan maydonlarni to'ldiring.", e_phone: "Telefon raqamini to'liq kiriting, masalan +998 90 123 45 67.", e_photos: "Hujjat rasmlarini qayta oling.", e_stock: "Savatdagi mahsulotlardan biri sotuvda qolmadi. Savatni tekshiring.", e_price: "Narx yangilandi. Yangi narxni savatda tekshirib, qayta yuboring.", e_too_many: "Juda ko'p buyurtma yuborildi. Bir soatdan keyin urinib ko'ring.", e_net: "Internet aloqasi yo'q. Ulanishni tekshirib, qayta urining.", e_server: "Yuborilmadi. Birozdan keyin qayta urining.", e_auth: "Mini app'ni Telegram'dagi bot orqali oching.", required: "Bu maydonni to'ldiring",
   openTg: "Telegram orqali oching", openTgHint: "Bu do'kon Telegram ichida ishlaydi. Botni ochib, do'kon tugmasini bosing.", loadFail: "Yuklanmadi", call: "Do'konga qo'ng'iroq", items: "ta mahsulot",
+  sbpPay: "SBP orqali to'lash", sbpTitle: "SBP orqali to'lash", sbpPhone: "Telefon raqami", sbpSum: "Summa", sbpBank: "Bank", sbpName: "Oluvchi", copy: "Nusxalash", copied: "Nusxalandi", copyFail: "Qo'lda ko'chiring",
+  sbp1: "Bank ilovangizni oching va SBP orqali telefon raqamiga o'tkazishni tanlang.", sbp2: "Raqam va summani shu yerdan nusxalang, bank va oluvchi ismini tekshiring.", sbp3: "Pulni o'tkazgach, chekni (skrinshot yoki PDF) biriktirib, yuboring.",
+  sbpFile: "Chekni biriktirish", sbpNeed: "Avval chekni biriktiring", sbpBadFile: "Fayl ochilmadi. Rasm yoki 4 MB gacha PDF tanlang", sbpDone: "To'ladim, chekni yuborish", sbpSent: "Do'konga xabar berildi", sbpWait: "do'kon to'lovni tekshirmoqda. Tasdiqlangach, botdan xabar keladi.",
 };
 const ru: typeof uz = {
   shop: "Магазин", cart: "Корзина", orders: "Заказы", admin: "Управление", search: "Найти телефон или аксессуар",
@@ -52,6 +55,9 @@ const ru: typeof uz = {
   sent: "Заказ принят", sentHint: "Скоро мы с вами свяжемся. Статус будет в разделе «Заказы».", sentApp: "Заявка принята", sentAppHint: "С вами свяжутся в течение 1 рабочего дня.", see: "Посмотреть заказы",
   e_fields: "Заполните отмеченные поля.", e_phone: "Введите номер полностью, например +998 90 123 45 67.", e_photos: "Переснимите документы.", e_stock: "Один из товаров закончился. Проверьте корзину.", e_price: "Цена обновилась. Проверьте её в корзине и отправьте снова.", e_too_many: "Слишком много заказов. Попробуйте через час.", e_net: "Нет интернета. Проверьте соединение и повторите.", e_server: "Не отправлено. Повторите чуть позже.", e_auth: "Откройте мини-приложение через бота в Telegram.", required: "Заполните это поле",
   openTg: "Откройте через Telegram", openTgHint: "Магазин работает внутри Telegram. Откройте бота и нажмите кнопку магазина.", loadFail: "Не загрузилось", call: "Позвонить в магазин", items: "товаров",
+  sbpPay: "Оплатить по СБП", sbpTitle: "Оплата по СБП", sbpPhone: "Номер телефона", sbpSum: "Сумма", sbpBank: "Банк", sbpName: "Получатель", copy: "Копировать", copied: "Скопировано", copyFail: "Скопируйте вручную",
+  sbp1: "Откройте приложение банка и выберите перевод по номеру телефона через СБП.", sbp2: "Скопируйте отсюда номер и сумму, проверьте банк и имя получателя.", sbp3: "После перевода прикрепите чек (скриншот или PDF) и отправьте.",
+  sbpFile: "Прикрепить чек", sbpNeed: "Сначала прикрепите чек", sbpBadFile: "Файл не открылся. Выберите фото или PDF до 4 МБ", sbpDone: "Оплачено, отправить чек", sbpSent: "Магазин получил сообщение", sbpWait: "магазин проверяет платёж. После подтверждения бот пришлёт сообщение.",
 };
 export const DICT = { uz, ru };
 export type T = typeof uz;

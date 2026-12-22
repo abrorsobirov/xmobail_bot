@@ -117,8 +117,8 @@ export function Daily() {
       <button className="icon" aria-label="Keyingi kun" disabled={shift === 0} style={{ opacity: shift ? 1 : 0.4 }} onClick={() => setShift(shift + 1)}><ChevronRight size={21} /></button>
     </div>
     {fail ? <button className="btn alt" onClick={load}>Yuklanmadi. Qayta urinish</button> : !r ? <div className="sk" style={{ height: 260 }} /> : <>
-      <section className="card stack"><div className="row between"><h2>Tushum</h2><span className="big">{m(r.cash + r.card)}</span></div>
-        <div className="lines sm"><div><span>Naqd</span><span>{m(r.cash)}</span></div><div><span>Karta orqali</span><span>{m(r.card)}</span></div></div></section>
+      <section className="card stack"><div className="row between"><h2>Tushum</h2><span className="big">{m(r.cash + r.card + r.sbp)}</span></div>
+        <div className="lines sm"><div><span>Naqd</span><span>{m(r.cash)}</span></div><div><span>Karta orqali</span><span>{m(r.card)}</span></div><div><span>SBP orqali</span><span>{m(r.sbp)}</span></div></div></section>
       {box("Sotilgan telefonlar", r.sold, "Bu kuni ombordan telefon sotilmagan.")}
       {box("Hozir omborda", r.stock, "Ombor bo'sh.")}
       <section className="card lines sm">

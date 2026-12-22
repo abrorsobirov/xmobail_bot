@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ImagePlus, LoaderCircle, Plus, X } from "lucide-react";
-import { BRANDS, CATEGORIES, money, MONTHS, plan, sectionOf, SECTIONS, STATUSES, type Category, type Condition, type Order, type PayMethod, type Product, type Status, validImei } from "@/lib/shared";
+import { BRANDS, CATEGORIES, METHOD, money, MONTHS, plan, sectionOf, SECTIONS, STATUSES, type Category, type Condition, type Order, type PayMethod, type Product, type Settings, type Status, validImei } from "@/lib/shared";
 import { api, buzz, send, toJpeg } from "@/lib/client";
 import { dayText, Field, itemsText, Pic, useApp, useBack } from "./ui";
 import { when } from "./Orders";
+import { LinkBox } from "./LinkBox";
 import { Sell } from "./Sell";
 import { Daily, Stock } from "./Stock";
 
@@ -137,6 +138,7 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
   const [filter, setFilter] = useState<Status | "all">("all");
   const [busy, setBusy] = useState(0);
   const [sure, setSure] = useState("");
+  const [linking, setLinking] = useState(0);
   const load = useCallback(() => { setFail(false); return api<Order[]>("/api/admin/orders").then(setList, () => setFail(true)); }, []);
   useEffect(() => { load(); }, [load]);
   const run = async (o: Order, body: object, ask: string) => {
@@ -145,7 +147,7 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
     try {
       const r = await send("/api/admin/orders", "PATCH", { id: o.id, ...body });
       await load();
-      buzz("ok"); toast(!r.changed ? "Bu bosqich allaqachon bajarilgan" : shop(o) ? "Saqlandi" : r.notified ? "Saqlandi, mijozga xabar yuborildi" : "Saqlandi. Mijozga bot xabari bormadi");
+      buzz("ok"); toast(!r.changed ? "Bu bosqich allaqachon bajarilgan" : r.notified ? "Saqlandi, mijozga xabar yuborildi" : o.link ? "Saqlandi" : "Saqlandi. Mijozga bot xabari bormadi");
     } catch { toast("Saqlanmadi, qayta urining"); }
     setBusy(0);
   };
@@ -170,14 +172,19 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
             <div className="lines sm">
               <div><span>Telefon</span>{tel(o.details.phone)}</div>
               {o.payments.map((p) => <div key={p.n}><span>{p.n ? dayText(p.due) : "Boshlang'ich to'lov"}</span>
-                <span style={{ color: p.paid_at ? "var(--ok)" : p === next && late ? "var(--bad)" : undefined }}>{m(p.amount)}{p.paid_at && ` · ${p.method === "card" ? "karta" : "naqd"}`}</span></div>)}
+                <span style={{ color: p.paid_at ? "var(--ok)" : p === next && late ? "var(--bad)" : undefined }}>{m(p.amount)}{p.paid_at && ` · ${METHOD[p.method ?? "cash"]}`}</span></div>)}
               <div><span>Qoldi</span><span>{m(left(o))}</span></div>
             </div>
-            <div className="two">{(["cash", "card"] as const).map((method) => {
+            {next.claimed && <div className="note i stack">
+              <span>Mijoz SBP orqali {m(next.amount)} to'ladim dedi. Bank ilovasini tekshiring.</span>
+              <div className="two"><button className="btn s" disabled={busy === o.id} onClick={() => run(o, { action: "month", n: next.n, method: "sbp" }, "")}>Pul keldi</button>
+                <button className="btn s bad" disabled={busy === o.id} onClick={() => run(o, { action: "nopay", n: next.n }, "")}>Pul kelmadi</button></div></div>}
+            <div className="two">{(["cash", "card", ...(next.claimed ? [] : ["sbp" as const])] as const).map((method) => {
               const key = `${o.id}:${next.n}:${method}`;
-              return <button key={method} className={`btn s${method === "card" ? " alt" : ""}`} disabled={busy === o.id} onClick={() => run(o, { action: "month", n: next.n, method }, key)}>
-                {sure === key ? `${m(next.amount)}, aniqmi?` : `${next.n}-oy ${method === "cash" ? "naqd" : "karta"} olindi`}</button>;
+              return <button key={method} className={`btn s${method === "cash" ? "" : " alt"}${method === "sbp" ? " wide" : ""}`} disabled={busy === o.id} onClick={() => run(o, { action: "month", n: next.n, method }, key)}>
+                {sure === key ? `${m(next.amount)}, aniqmi?` : `${next.n}-oy ${METHOD[method]} olindi`}</button>;
             })}</div>
+            {o.link && (linking === o.id ? <LinkBox link={o.link} /> : <button className="btn s alt" onClick={() => { buzz(); setLinking(o.id); }}>Mijozni botga ulash</button>)}
           </article>
         );
       })}
@@ -287,20 +294,31 @@ function Editor({ p, onClose }: { p: Product | null; onClose: () => void }) {
 }
 
 function SettingsForm() {
-  const { settings, reload, toast } = useApp();
-  const [s, setS] = useState(settings);
+  const { reload, toast } = useApp();
+  const [s, setS] = useState<Settings>();
+  const [fail, setFail] = useState(false);
+  const load = useCallback(() => { setFail(false); api<Settings>("/api/admin/settings").then(setS, () => setFail(true)); }, []);
+  useEffect(load, [load]);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
-    try { await send("/api/admin/settings", "PUT", s); await reload(); buzz("ok"); toast("Sozlamalar saqlandi"); } catch { toast("Saqlanmadi, qayta urining"); }
+    try { await send("/api/admin/settings", "PUT", s); await reload(); buzz("ok"); toast("Sozlamalar saqlandi"); }
+    catch (e) { buzz("bad"); toast((e as Error).message === "sbp" ? "SBP uchun telefon, bank va ismni to'liq yozing" : "Saqlanmadi, qayta urining"); }
     setBusy(false);
   };
+  if (fail) return <button className="btn alt" onClick={load}>Yuklanmadi. Qayta urinish</button>;
+  if (!s) return <div className="sk" style={{ height: 320 }} />;
   return (
     <div className="stack">
       <div className="field"><span>Valyuta</span><div className="seg">{["₽", "so'm", "$"].map((c) => <button key={c} aria-pressed={s.currency === c} onClick={() => setS({ ...s, currency: c })}>{c}</button>)}</div></div>
       <Field label="Do'kon telefoni" type="tel" value={s.phone} onChange={(phone) => setS({ ...s, phone })} />
       <Field label="Olib ketish manzili" value={s.pickup_address} onChange={(pickup_address) => setS({ ...s, pickup_address })} />
       <label className="check card" style={{ alignItems: "center" }}><input type="checkbox" checked={s.delivery} onChange={(e) => setS({ ...s, delivery: e.target.checked })} /><span className="b">Yetkazib berish bor</span></label>
+      <h2 style={{ marginTop: 8 }}>SBP orqali oylik to'lov</h2>
+      <p className="mut sm">Mijozlar oylik to'lovni shu raqamga o'tkazadi. Raqam bo'sh tursa, mijozga SBP tugmasi ko'rinmaydi.</p>
+      <Field label="SBP ulangan telefon raqami" type="tel" placeholder="+7" value={s.sbp_phone} maxLength={40} onChange={(sbp_phone) => setS({ ...s, sbp_phone })} />
+      <Field label="Qaysi bank" placeholder="Sberbank" value={s.sbp_bank} maxLength={60} onChange={(sbp_bank) => setS({ ...s, sbp_bank })} />
+      <Field label="Kimning nomiga (mijoz bankda ko'radigan ism)" placeholder="Ali V." value={s.sbp_name} maxLength={80} onChange={(sbp_name) => setS({ ...s, sbp_name })} />
       <button className="btn" disabled={busy} onClick={save}>{busy ? "Saqlanmoqda…" : "Saqlash"}</button>
     </div>
   );

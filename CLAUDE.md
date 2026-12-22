@@ -29,7 +29,7 @@ There is no automatic deploy from GitHub. Never commit tokens or write them in t
 | `OWNER_CODE` | One-time code: the first person to open `t.me/x_mobail_bot?start=<code>` becomes the owner (stored in the `owners` table) |
 | `ADMIN_IDS` | Optional extra owners' numeric Telegram ids, comma-separated |
 | `WEBHOOK_SECRET` | Random string; Telegram sends it with every update |
-| `CRON_SECRET` | Random string; Vercel sends it with the daily report job |
+| `CRON_SECRET` | Random string; Vercel sends it with the daily jobs (report, reminders) |
 | `DATABASE_URL` | Set by the Neon integration |
 
 A changed value takes effect only after a new deploy. After changing `BOT_TOKEN`, deploy, then set the webhook again:
@@ -52,6 +52,9 @@ A changed value takes effect only after a new deploy. After changing `BOT_TOKEN`
 - `Rozilik` and other staff actions go through `lib/flow.ts` from both the bot and the panel; each checks the current status, so a repeated tap does nothing.
 - Stock and reports are for the admin only; cashiers see orders and debts, and sell a phone by the last 4 digits of its IMEI (`Sotish`, `app/api/admin/sell`).
 - Shop installments have their own number of months and first payment. They are saved as an order with `tg_id = 0` and `details.source = "shop"`, so nobody is messaged but staff.
+- Monthly reminders: `/api/cron/remind` runs daily at 12:00 Moscow (`lib/remind.ts`). From 5 days before the due date the customer gets one message a day until the month is paid; after the due date every other day, because Russian law (230-FZ, art. 7) allows four messages a week about an overdue debt. The language is the one picked in the app (`langs`).
+- A shop customer is tied to the bot by the link or QR code shown after the sale and under `Qarzlar` (`linkFor` in `lib/flow.ts`, signed with `WEBHOOK_SECRET`, works once). Staff get a list of customers the bot cannot write to.
+- SBP is a plain transfer to the number the admin types in `Sozlamalar`; without a number customers see no SBP button. The customer attaches a receipt, and the month counts as paid only when staff press `Pul keldi`. Reminders pause while a payment waits for that answer. The receipt is not stored, only its Telegram file id.
 - Tables are created on first use in `lib/db.ts` with `create table if not exists`; a changed column needs its own `alter table`.
 - IMEI model names come from `data/tac.tsv.gz` (rebuild with `scripts/build-tac.py`); names the owner types are remembered in `tac_names` and win.
 - `GET /api/cron/status` with `Authorization: Bearer $CRON_SECRET` returns counts (owners, passwords, staff, orders) for finding out what the owner has done.

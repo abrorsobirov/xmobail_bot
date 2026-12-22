@@ -1,19 +1,21 @@
 import { db } from "@/lib/db";
-import { act, payMonth, SELECT_PAYMENTS } from "@/lib/flow";
+import { act, denyClaim, linkFor, payMonth, SELECT_PAYMENTS } from "@/lib/flow";
 import { validImei } from "@/lib/shared";
 import { handler, HttpError, need } from "@/lib/http";
 
 export const GET = handler(async () => {
   const sql = await db();
-  return sql`select id, pay_type, items, total, details, status, created_at, tg_name, tg_username, ${SELECT_PAYMENTS(sql)},
+  const rows = await sql`select id, tg_id = 0 as unlinked, pay_type, items, total, details, status, created_at, tg_name, tg_username, ${SELECT_PAYMENTS(sql)},
     array(select imei from units where order_id = orders.id) as imeis
     from orders order by (status = 'active') desc, id desc limit 500`;
+  return rows.map(({ unlinked, ...o }) => ({ ...o, link: unlinked ? linkFor(o.id) : null }));
 }, { staff: true });
 
 export const PATCH = handler(async (req) => {
   const { id, action, method = "cash", n, imei } = await req.json();
-  need(Number.isInteger(id) && ["cash", "card"].includes(method));
+  need(Number.isInteger(id) && ["cash", "card", "sbp"].includes(method));
   if (action === "month") { need(Number.isInteger(n) && n > 0); return payMonth(id, n, method); }
+  if (action === "nopay") { need(Number.isInteger(n) && n > 0); return denyClaim(id, n); }
   if (action === "imei") {
     // Ties a phone from stock to an order that was handed over, so it leaves the stock count.
     need(validImei(imei), "imei");

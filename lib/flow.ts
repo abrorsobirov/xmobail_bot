@@ -1,11 +1,12 @@
 import type { Sql, TransactionSql } from "postgres";
 import { db, getSettings } from "./db";
-import { money, plan, type Action, type PayMethod, type PayType, type Status } from "./shared";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { BOT, METHOD, money, plan, type Action, type PayMethod, type PayType, type Status } from "./shared";
 import { staffIds } from "./staff";
 import { esc, tg } from "./telegram";
 
 export const SELECT_PAYMENTS = (sql: Sql) => sql`coalesce((select json_agg(json_build_object('n', p.n, 'due', p.due, 'amount', p.amount,
-  'paid_at', p.paid_at, 'method', p.method) order by p.n) from payments p where p.order_id = orders.id), '[]'::json) as payments`;
+  'paid_at', p.paid_at, 'method', p.method, 'claimed', p.claimed_at is not null and p.paid_at is null) order by p.n) from payments p where p.order_id = orders.id), '[]'::json) as payments`;
 
 const btn = (text: string, callback_data: string) => ({ text, callback_data });
 /** Buttons under the staff message for whatever can happen next. */
@@ -19,9 +20,9 @@ export function buttons(id: number, status: Status, pay: PayType) {
 const day = (s: string | Date) => { const [y, m, d] = (typeof s === "string" ? s : s.toISOString()).slice(0, 10).split("-"); return `${d}.${m}.${y}`; };
 
 /** Fails when the customer never opened a chat with the bot; the change itself still stands. */
-async function tell(chat: string, text: string) {
-  if (chat === "0") return false; // bought in the shop, not known to the bot
-  try { await tg("sendMessage", { chat_id: chat, text }); return true; } catch (e) { console.error((e as Error).message); return false; }
+export async function tell(chat: string, text: string, reply_markup?: object) {
+  if (chat === "0") return false; // bought in the shop and not linked to the bot yet
+  try { await tg("sendMessage", { chat_id: chat, text, ...(reply_markup && { reply_markup }) }); return true; } catch (e) { console.error((e as Error).message); return false; }
 }
 
 /** Payment 0 is what was taken on the spot; the parts follow on the same day of each next month. */
@@ -29,6 +30,64 @@ export async function writePayments(tx: Sql | TransactionSql, id: number, down: 
   if (down > 0) await tx`insert into payments (order_id, n, due, amount, paid_at, method) values (${id}, 0, (now() at time zone 'Europe/Moscow')::date, ${down}, now(), ${method})`;
   for (const [i, amount] of parts.entries())
     await tx`insert into payments (order_id, n, due, amount) values (${id}, ${i + 1}, ((now() at time zone 'Europe/Moscow')::date + make_interval(months => ${i + 1}::int))::date, ${amount})`;
+}
+
+const linkCode = (id: number) => createHmac("sha256", process.env.WEBHOOK_SECRET ?? "").update(`link:${id}`).digest("base64url").slice(0, 20);
+/** Opening this ties a sale made in the shop to the customer's Telegram, so the bot can write to them. */
+export const linkFor = (id: number) => `https://t.me/${BOT}?start=d${id}-${linkCode(id)}`;
+
+/** What the customer still owes on an order, one month per line. */
+async function schedule(id: number) {
+  const sql = await db();
+  const { currency } = await getSettings();
+  const rows = await sql`select due::text, amount from payments where order_id = ${id} and paid_at is null order by n`;
+  return rows.map((r, i) => `${i + 1}) ${day(r.due)}: ${money(r.amount, currency)}`).join("\n");
+}
+
+/** Works once per sale, for the first person who opens the link. Null means the text was not a link code at all. */
+export async function linkCustomer(from: number, name: string, username: string, code: string): Promise<{ ok: boolean; id: number; list: string } | null> {
+  const m = /^d(\d{1,9})-([\w-]{20})$/.exec(code);
+  if (!m) return null;
+  const id = Number(m[1]);
+  if (!timingSafeEqual(Buffer.from(m[2]), Buffer.from(linkCode(id)))) return { ok: false, id, list: "" };
+  const sql = await db();
+  const r = await sql`update orders set tg_id = ${from}, tg_name = ${name}, tg_username = ${username} where id = ${id} and tg_id in (0, ${from}) returning id`;
+  return { ok: r.length > 0, id, list: r.length ? await schedule(id) : "" };
+}
+
+/** Tells staff that a customer says a month was paid by SBP, with buttons to confirm or deny it. */
+export async function announceClaim(id: number, n: number, receipt?: File) {
+  const sql = await db();
+  const [p] = await sql`select o.details, p.amount, p.due::text, p.claim_file from payments p join orders o on o.id = p.order_id where p.order_id = ${id} and p.n = ${n}`;
+  const { currency } = await getSettings(), d = p.details;
+  const text = `📲 <b>${esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "))}</b> SBP orqali to'ladim dedi.\n№${id}, ${n}-oy (${day(p.due)}): <b>${money(p.amount, currency)}</b>\nTelefoni: ${esc(d.phone)}\n\nChekning o'ziga ishonmang: pul bankka tushganini tekshirib, keyin tasdiqlang.`;
+  const reply_markup = { inline_keyboard: [[btn("✅ Pul keldi", `month:${id}:${n}`), btn("❌ Pul kelmadi", `nopay:${id}:${n}`)]] };
+  let [kind, file] = receipt ? [receipt.type === "application/pdf" ? "document" : "photo", ""] : (p.claim_file ?? ":").split(":");
+  // The receipt is uploaded once; everybody after the first gets it by its Telegram id.
+  for (const chat_id of await staffIds()) {
+    try {
+      if (!kind) { await tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_markup }); continue; }
+      const method = kind === "photo" ? "sendPhoto" : "sendDocument";
+      if (file) { await tg(method, { chat_id, [kind]: file, caption: text, parse_mode: "HTML", reply_markup }); continue; }
+      const form = new FormData();
+      form.set("chat_id", String(chat_id)); form.set("caption", text); form.set("parse_mode", "HTML"); form.set("reply_markup", JSON.stringify(reply_markup));
+      form.set(kind, receipt!, kind === "photo" ? "chek.jpg" : "chek.pdf");
+      const m = await tg(method, form);
+      file = (kind === "photo" ? m.photo?.at(-1)?.file_id : m.document?.file_id) ?? "";
+      if (file) await sql`update payments set claim_file = ${`${kind}:${file}`} where order_id = ${id} and n = ${n}`;
+    } catch (e) { console.error((e as Error).message); }
+  }
+}
+
+/** Staff did not find the money: the month is open again and the customer is told. */
+export async function denyClaim(id: number, n: number) {
+  const sql = await db();
+  const [p] = await sql`update payments p set claimed_at = null, claim_file = null from orders o where o.id = p.order_id and p.order_id = ${id} and p.n = ${n}
+    and p.paid_at is null and p.claimed_at is not null returning o.tg_id::text`;
+  if (!p) return { changed: false, notified: false };
+  const { phone } = await getSettings();
+  const notified = await tell(p.tg_id, `❗️ №${id}: to'lovingiz do'konga tushmadi. O'tkazmani bank ilovasida tekshiring yoki do'konga murojaat qiling${phone && `: ${phone}`}.\n\n❗️ №${id}: платёж не поступил. Проверьте перевод в приложении банка или свяжитесь с магазином${phone && `: ${phone}`}.`);
+  return { changed: true, notified };
 }
 
 /** Tells the customer and all staff about a new debt and its schedule. */
@@ -41,7 +100,7 @@ export async function announceDebt(id: number) {
   const down = rows.find((r) => r.n === 0), monthly = rows.filter((r) => r.n > 0);
   const list = monthly.map((r) => `${r.n}) ${day(r.due)}: ${m(r.amount)}`).join("\n");
   const d = o.details, who = esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "));
-  const text = `📒 <b>${who}</b> nomiga №${id} bo'yicha ${monthly.length} oyga qarz yozildi${d.source === "shop" ? " (do'kondan)" : ""}.\n${esc(o.items.map((i: { name: string }) => i.name).join(", "))}\nOlindi: ${down ? `${m(down.amount)} (${down.method === "card" ? "karta" : "naqd"})` : m(0)}\nQoldi: ${m(monthly.reduce((s, r) => s + r.amount, 0))}\n\n${list}`;
+  const text = `📒 <b>${who}</b> nomiga №${id} bo'yicha ${monthly.length} oyga qarz yozildi${d.source === "shop" ? " (do'kondan)" : ""}.\n${esc(o.items.map((i: { name: string }) => i.name).join(", "))}\nOlindi: ${down ? `${m(down.amount)} (${METHOD[down.method as PayMethod]})` : m(0)}\nQoldi: ${m(monthly.reduce((s, r) => s + r.amount, 0))}\n\n${list}`;
   const [notified] = await Promise.all([
     tell(o.tg_id, `✅ №${id}: boshlang'ich to'lov olindi. To'lov jadvali:\n\n✅ №${id}: первый взнос получен. График платежей:\n\n${list}`),
     ...(await staffIds()).map((chat_id) => tg("sendMessage", { chat_id, text, parse_mode: "HTML" }).catch((e) => console.error((e as Error).message))),

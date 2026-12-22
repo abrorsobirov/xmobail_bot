@@ -2,13 +2,14 @@
 import { useRef, useState } from "react";
 import { money, split, validPhone, type PayMethod, type Unit } from "@/lib/shared";
 import { api, buzz, newId, send } from "@/lib/client";
+import { LinkBox } from "./LinkBox";
 import { Field, useApp } from "./ui";
 
 const digits = (s: string) => s.replace(/\D/g, "").slice(0, 9);
 const MONTH_CHOICES = [1, 2, 3, 4, 5, 6, 9, 12];
 
 /** Closes the sale of one phone made in the shop itself: paid in full, or given on installments. */
-export function SellForm({ unit, onDone, onCancel }: { unit: Unit; onDone: () => void; onCancel: () => void }) {
+export function SellForm({ unit, onDone, onCancel }: { unit: Unit; onDone: (link?: string) => void; onCancel: () => void }) {
   const { settings, toast } = useApp();
   const [kind, setKind] = useState<"sold" | "installment">("sold");
   const [price, setPrice] = useState(""), [down, setDown] = useState<string | null>(null);
@@ -27,8 +28,8 @@ export function SellForm({ unit, onDone, onCancel }: { unit: Unit; onDone: () =>
     if (Object.values(bad).some(Boolean)) { setTried(true); buzz("bad"); return; }
     setBusy(true);
     try {
-      await send("/api/admin/sell", "POST", { request_id: requestId.current, unit_id: unit.id, kind, price: total, method, ...(inst ? { name, phone, months, down: first } : {}) });
-      buzz("ok"); toast(inst ? `${name.trim()} nomiga ${months} oyga yozildi` : "Sotildi deb belgilandi"); onDone();
+      const r = await send("/api/admin/sell", "POST", { request_id: requestId.current, unit_id: unit.id, kind, price: total, method, ...(inst ? { name, phone, months, down: first } : {}) });
+      buzz("ok"); toast(inst ? `${name.trim()} nomiga ${months} oyga yozildi` : "Sotildi deb belgilandi"); onDone(r.link);
     } catch (e) { toast((e as Error).message === "not_in_stock" ? "Bu telefon allaqachon sotilgan" : "Saqlanmadi, qayta urining"); setBusy(false); }
   };
   return (
@@ -62,6 +63,7 @@ export function Sell() {
   const [picked, setPicked] = useState<Unit>();
   const [fail, setFail] = useState(false);
   const current = useRef("");
+  const [link, setLink] = useState("");
   const reset = () => { setLast(""); current.current = ""; setFound(undefined); setPicked(undefined); };
   const type = async (raw: string) => {
     const x = raw.replace(/\D/g, "").slice(0, 4);
@@ -73,6 +75,7 @@ export function Sell() {
       setFound(list); if (list.length === 1) setPicked(list[0]);
     } catch { if (current.current === x) setFail(true); }
   };
+  if (link) return <section className="card stack"><h2>Muddatli to'lov yozildi</h2><LinkBox link={link} /><button className="btn alt" onClick={() => setLink("")}>Tayyor</button></section>;
   return <>
     <section className="card stack">
       <h2>Do'kondan sotish</h2>
@@ -85,7 +88,7 @@ export function Sell() {
       <button key={u.id} className="opt" onClick={() => { buzz(); setPicked(u); }}><UnitText u={u} /></button>
     ))}
     {picked && <section className="card stack"><UnitText u={picked} />
-      <SellForm key={picked.id} unit={picked} onDone={reset} onCancel={() => (found && found.length > 1 ? setPicked(undefined) : reset())} /></section>}
+      <SellForm key={picked.id} unit={picked} onDone={(l) => { reset(); setLink(l ?? ""); }} onCancel={() => (found && found.length > 1 ? setPicked(undefined) : reset())} /></section>}
   </>;
 }
 

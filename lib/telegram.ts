@@ -26,6 +26,8 @@ export function userFrom(req: Request): TgUser | null {
   return null;
 }
 
+export const site = (host = "xmobail.vercel.app") => `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? host}`;
+
 export async function tg(method: string, body: Record<string, unknown> | FormData) {
   const base = process.env.TELEGRAM_API ?? "https://api.telegram.org";
   const form = body instanceof FormData;

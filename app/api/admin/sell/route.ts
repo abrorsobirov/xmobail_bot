@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { announceDebt, writePayments } from "@/lib/flow";
+import { announceDebt, linkFor, writePayments } from "@/lib/flow";
 import { handler, HttpError, need } from "@/lib/http";
 import { split, validPhone } from "@/lib/shared";
 
@@ -28,7 +28,7 @@ export const POST = handler(async (req) => {
   need(Number.isInteger(b.months) && b.months >= 1 && b.months <= 24 && amount(b.down, 0) && b.down < b.price);
 
   const [dup] = await sql`select id from orders where request_id = ${b.request_id}`;
-  if (dup) return { id: dup.id };
+  if (dup) return { id: dup.id, link: linkFor(dup.id) };
   const id = await sql.begin(async (tx) => {
     const [u] = await tx`update units set sold_at = now() where id = ${b.unit_id} and sold_at is null returning brand, model, note`;
     if (!u) return null;
@@ -42,5 +42,5 @@ export const POST = handler(async (req) => {
   });
   if (!id) throw new HttpError(409, "not_in_stock");
   await announceDebt(id);
-  return { id };
+  return { id, link: linkFor(id) };
 }, { staff: true });

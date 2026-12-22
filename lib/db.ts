@@ -11,7 +11,7 @@ function client(): Sql {
   }));
 }
 
-const DEFAULTS: Settings = { currency: "₽", phone: "", pickup_address: "", delivery: true };
+const DEFAULTS: Settings = { currency: "₽", phone: "", pickup_address: "", delivery: true, sbp_phone: "", sbp_bank: "", sbp_name: "" };
 
 const SAMPLES: [string, string, string, number, number][] = [
   ["phones", "iPhone 15 128 GB", "6,1 dyuymli ekran, 48 MP kamera, USB-C.", 64990, 74990],
@@ -45,6 +45,11 @@ async function init() {
     await tx`create table if not exists payments (
       order_id integer not null references orders(id) on delete cascade, n integer not null, due date not null,
       amount double precision not null, paid_at timestamptz, method text, primary key (order_id, n))`;
+    // Set when the customer says the money was sent; cleared when staff do not find it.
+    await tx`alter table payments add column if not exists claimed_at timestamptz`;
+    // The receipt itself stays in Telegram: "photo:<file_id>" or "document:<file_id>".
+    await tx`alter table payments add column if not exists claim_file text`;
+    await tx`alter table orders add column if not exists reminded_on date`;
     await tx`create table if not exists units (
       id serial primary key, imei text not null unique, brand text not null, model text not null, note text not null default '',
       added_at timestamptz not null default now(), sold_at timestamptz, order_id integer references orders(id) on delete set null,
@@ -53,6 +58,7 @@ async function init() {
     await tx`create table if not exists panel_auth (role text primary key, hash text not null, salt text not null)`;
     await tx`create table if not exists staff (tg_id bigint primary key, role text not null, name text not null, until timestamptz not null)`;
     await tx`create table if not exists owners (tg_id bigint primary key)`;
+    await tx`create table if not exists langs (tg_id bigint primary key, lang text not null)`;
     await tx`create table if not exists location_refusals (tg_id bigint primary key, at timestamptz not null default now())`;
     await tx`create table if not exists login_fails (tg_id bigint not null, at timestamptz not null default now())`;
     await tx`create table if not exists settings (id integer primary key check (id = 1), data jsonb not null)`;
@@ -72,6 +78,12 @@ export async function db(): Promise<Sql> {
   g.__ready ??= init();
   try { await g.__ready; } catch (e) { g.__ready = undefined; throw e; }
   return client();
+}
+
+/** `chosen` is false for a guess from Telegram, which never replaces what the person picked in the app. */
+export async function saveLang(id: number, lang: "uz" | "ru", chosen: boolean) {
+  const sql = await db();
+  await sql`insert into langs (tg_id, lang) values (${id}, ${lang}) on conflict (tg_id) ${chosen ? sql`do update set lang = excluded.lang` : sql`do nothing`}`;
 }
 
 export async function getSettings(): Promise<Settings> {

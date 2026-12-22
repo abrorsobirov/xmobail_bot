@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { House, Package, Send, Settings2, ShoppingBag, WifiOff } from "lucide-react";
 import type { PayType, Product, Settings } from "@/lib/shared";
 import { DICT, type Lang } from "@/lib/i18n";
-import { api, buzz, store, wa } from "@/lib/client";
+import { api, buzz, send, store, wa } from "@/lib/client";
 import { Logo, AppCtx, Empty, type Cart, type Ctx } from "./ui";
 import { ProductView, Shop } from "./Shop";
 import { CartView } from "./CartView";
@@ -26,6 +26,7 @@ export default function App() {
   const [cart, setCart] = useState<Cart>({});
   // Staff who are not signed in yet arrive through the bot's /admin button.
   const [panel, setPanel] = useState(false);
+  const [payId, setPayId] = useState<number>();
   const [msg, setMsg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const scroll = useRef(0);
@@ -45,11 +46,15 @@ export default function App() {
     setLang(store.get<Lang>("lang", w?.initDataUnsafe?.user?.language_code === "ru" ? "ru" : "uz"));
     setCart(store.get<Cart>("cart", {}));
     setPayRaw(store.get<PayType>("pay", "cash"));
-    if (new URLSearchParams(location.search).has("panel")) { setPanel(true); setTab("admin"); }
+    const query = new URLSearchParams(location.search);
+    if (query.has("panel")) { setPanel(true); setTab("admin"); }
+    if (Number(query.get("pay"))) { setPayId(Number(query.get("pay"))); setTab("orders"); }
     start();
   }, [start]);
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const ready = !!boot;
+  useEffect(() => { if (ready) send("/api/lang", "PUT", { lang }).catch(() => {}); }, [ready, lang]);
   useEffect(() => { if (open === null) window.scrollTo(0, scroll.current); else window.scrollTo(0, 0); }, [open]);
   useEffect(() => { scroll.current = 0; window.scrollTo(0, 0); }, [tab, checkout]);
 
@@ -95,7 +100,7 @@ export default function App() {
           : tab === "shop" ? <Shop onOpen={(id) => { buzz(); scroll.current = window.scrollY; setOpen(id); }}
               onLang={() => { const l = lang === "uz" ? "ru" : "uz"; setLang(l); store.set("lang", l); }} />
           : tab === "cart" ? <CartView onShop={() => go("shop")} onCheckout={() => setCheckout(true)} />
-          : tab === "orders" ? <Orders onShop={() => go("shop")} />
+          : tab === "orders" ? <Orders payId={payId} onShop={() => go("shop")} />
           : <Admin onDeep={setAdminDeep} />}
       </main>
       {!deep && (

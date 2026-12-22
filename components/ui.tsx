@@ -17,6 +17,20 @@ export const useApp = () => useContext(AppCtx);
 export const priceOf = (p: Product, pay: PayType) => (pay === "cash" ? p.price_cash : p.price_installment);
 export const itemsText = (items: OrderItem[]) => items.map((i) => (i.qty > 1 ? `${i.name} × ${i.qty}` : i.name)).join(", ");
 
+export function useCopy() {
+  const { toast, t } = useApp();
+  return (text: string, done: string) => {
+    buzz();
+    // Telegram's in-app browsers do not all have the clipboard API.
+    const old = () => {
+      const a = document.createElement("textarea");
+      a.value = text; a.style.cssText = "position:fixed;opacity:0"; document.body.append(a); a.select();
+      const ok = document.execCommand("copy"); a.remove(); toast(ok ? done : `${t.copyFail}: ${text}`);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast(done), old); else old();
+  };
+}
+
 /** Shows Telegram's own back button while mounted. */
 export function useBack(fn: () => void) {
   useEffect(() => {
