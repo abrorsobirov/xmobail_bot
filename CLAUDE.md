@@ -52,6 +52,7 @@ A changed value takes effect only after a new deploy. After changing `BOT_TOKEN`
 - The work patent (front and back, live camera) is asked only of citizens who work in Russia on a patent: Uzbekistan and Tajikistan (`needsPatent`). `Patentim yo'q` lets the application through and staff see it in the bot message.
 - An application carries up to 8 photos and Vercel accepts 4.5 MB per request, so `toJpeg` keeps each under about 520 KB.
 - Installments: 50% up front, the rest in 3 monthly payments (`plan` in `lib/shared.ts`). The debt is written when staff record the 50%, not on approval.
+- The customer (or staff, for a shop sale) picks the day of the month for paying (`details.pay_day`, 1 to 31). Payments fall on that day in the months after the first payment, or on the last day of a shorter month (`dueDates` in `lib/shared.ts`).
 - `Rozilik` and other staff actions go through `lib/flow.ts` from both the bot and the panel; each checks the current status, so a repeated tap does nothing.
 - Stock and reports are for the admin only; cashiers see orders and debts, and sell a phone by the last 4 digits of its IMEI (`Sotish`, `app/api/admin/sell`).
 - Shop installments have their own number of months and first payment. They are saved as an order with `tg_id = 0` and `details.source = "shop"`, so nobody is messaged but staff.

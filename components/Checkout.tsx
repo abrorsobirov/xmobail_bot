@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, ArrowLeft, Camera as CamIcon, Check, Image as ImageIcon, LoaderCircle, ScanFace } from "lucide-react";
 import { CITIZENSHIPS, docsFor, LOCATION_REQUIRED, money, needsPatent, PASSPORT_FIELDS, passportProblems, validPhone, type Doc, type RegVia } from "@/lib/shared";
 import { api, buzz, newId, onComputer, send, toJpeg, wa } from "@/lib/client";
-import { dayText, Field, Picker, PlanCard, useApp, useBack } from "./ui";
+import { DayPicker, dayText, Field, Picker, PlanCard, useApp, useBack } from "./ui";
 import { useLines } from "./CartView";
 import { Camera } from "./Camera";
 import { loadFaceDetector } from "@/lib/face";
@@ -30,6 +30,7 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
   const [patent, setPatent] = useState(true);
   const docs = docsFor(via, d.citizenship, patent);
   const [place, setPlace] = useState<PlaceResult | "busy" | null>(null);
+  const [payDay, setPayDay] = useState<number>();
   const [cam, setCam] = useState<Doc | null>(null);
   const [consent, setConsent] = useState(false);
   const [tried, setTried] = useState(false);
@@ -54,12 +55,13 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
       else if (k.endsWith("phone") && !validPhone(d[k])) out[k] = t.e_phone;
     }
     if (step === "pass") for (const [k, e] of Object.entries(passportProblems(d, new Date().toLocaleDateString("sv-SE")))) out[k] = t[e];
+    if (step === "you" && inst && !payDay) out.pay_day = t.required;
     if (step === "you" && delivery && !d.address?.trim()) out.address = t.required;
     if (step === "docs") for (const k of docsFor(via, d.citizenship, patent)) if (!photos[k]) out[k] = t.required;
     if (step === "docs" && LOCATION_REQUIRED && (!place || typeof place === "string")) out.place = t.required;
     if (step === "review" && inst && !consent) out.consent = t.required;
     return out;
-  }, [d, delivery, photos, via, patent, place, consent, step, pay, inst, t]);
+  }, [d, delivery, photos, via, patent, place, payDay, consent, step, pay, inst, t]);
 
   const locate = useCallback(async () => {
     setPlace("busy");
@@ -84,7 +86,7 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
     try {
       const form = new FormData();
       form.set("order", JSON.stringify({
-        request_id: requestId.current, pay_type: pay, total, consent, reg_via: via, patent, place: place && typeof place === "object" ? place : undefined,
+        request_id: requestId.current, pay_type: pay, total, consent, pay_day: payDay, reg_via: via, patent, place: place && typeof place === "object" ? place : undefined,
         items: lines.map((l) => ({ id: l.p.id, qty: l.qty })), details: { ...d, delivery: delivery ? "delivery" : "pickup" },
       }));
       if (inst) for (const k of docs) form.set(k, photos[k]!.blob, `${k}.jpg`);
@@ -120,7 +122,11 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
       : <button key={k} className="doc" onClick={() => { buzz(); setCam(k); }}>{inner}</button>;
   };
   const next = () => {
-    if (Object.keys(problems).length) { setTried(true); buzz("bad"); return; }
+    if (Object.keys(problems).length) {
+      setTried(true); buzz("bad");
+      setTimeout(() => document.querySelector(".field.err")?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+      return;
+    }
     setTried(false); setErr("");
     if (step === "review") submit(); else { buzz(); setAt(at + 1); }
   };
@@ -176,6 +182,11 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
             : <p className="card sm">{settings.pickup_address || t.pickup}</p>}
           {f("comment", t.comment)}
         </div>
+        {inst && <div className="stack">
+          <h2>{t.payDay}</h2>
+          <DayPicker label={t.payDayAsk} value={payDay} onChange={setPayDay} error={tried ? problems.pay_day : undefined} />
+          {payDay && <><PlanCard total={total} day={payDay} /><p className="mut xs">{t.payDayNote}</p></>}
+        </div>}
       </>}
 
       {step === "contacts" && <>
@@ -215,9 +226,10 @@ export function Checkout({ onBack, onOrders }: { onBack: () => void; onOrders: (
           {lines.map((l) => <div key={l.p.id}><span>{l.p.name}{l.qty > 1 && ` × ${l.qty}`}</span><span>{money(l.price * l.qty, settings.currency)}</span></div>)}
           <div style={{ fontSize: 18 }}><span>{t.total}</span><span>{money(total, settings.currency)}</span></div>
         </div>
-        {inst && <PlanCard total={total} />}
+        {inst && <PlanCard total={total} day={payDay} />}
         <div className="card lines">
           <div><span>{t.howPay}</span><span>{inst ? t.payInst : t.payCash}</span></div>
+          {inst && <div><span>{t.payDay}</span><span>{t.payDayEach.replace("{n}", String(payDay))}</span></div>}
           <div><span>{t.fullName}</span><span>{[inst && d.last_name, d.first_name, inst && d.middle_name].filter(Boolean).join(" ")}</span></div>
           {inst && <><div><span>{t.citizenship}</span><span>{t[`c_${d.citizenship}` as "c_uz"]}</span></div>
             {PASSPORT_FIELDS.filter((k) => k !== "passport_expires" || d.citizenship !== "ru").map((k) => <div key={k}><span>{t[k]}</span><span>{/date|issued|expires/.test(k) ? dayText(d[k] ?? "") : d[k]}</span></div>)}</>}

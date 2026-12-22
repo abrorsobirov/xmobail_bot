@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import type { Category, OrderItem, PayType, Product, Settings } from "@/lib/shared";
-import { money, plan } from "@/lib/shared";
+import { dueDates, money, plan, todayMoscow } from "@/lib/shared";
 import type { Lang, T } from "@/lib/i18n";
 import { buzz, wa } from "@/lib/client";
 
@@ -58,19 +58,33 @@ export function Pic({ p, i = 0 }: { p?: Product; i?: number }) {
   );
 }
 
-export function PlanCard({ total }: { total: number }) {
+export function PlanCard({ total, day }: { total: number; day?: number }) {
   const { t, settings } = useApp();
   const p = plan(total);
+  // With a day chosen, the real dates stand in for "1st month" and so on.
+  const label = day ? dueDates(todayMoscow(), day, p.parts.length).map(dayText) : [t.month1, t.month2, t.month3];
   const m = (n: number) => money(n, settings.currency);
   return (
     <div className="card stack">
       <div className="plan" aria-hidden><i /><i /><i /><i /></div>
       <div className="lines">
         <div><span>{t.now} (50%)</span><span>{m(p.down)}</span></div>
-        <div><span>{t.month1}</span><span>{m(p.monthly)}</span></div>
-        <div><span>{t.month2}</span><span>{m(p.monthly)}</span></div>
-        <div><span>{t.month3}</span><span>{m(p.last)}</span></div>
+        {p.parts.map((x, i) => <div key={i}><span>{label[i]}</span><span>{m(x)}</span></div>)}
       </div>
+    </div>
+  );
+}
+
+/** The day of the month on which every monthly payment falls. */
+export function DayPicker({ label, value, onChange, error }: { label: string; value?: number; onChange: (n: number) => void; error?: string }) {
+  const { t } = useApp();
+  return (
+    <div className={`field${error ? " err" : ""}`}>
+      <span>{label}</span>
+      <div className="days" role="group" aria-label={label}>{Array.from({ length: 31 }, (_, i) => i + 1).map((n) =>
+        <button key={n} type="button" aria-pressed={value === n} onClick={() => { buzz(); onChange(n); }}>{n}</button>)}</div>
+      {error && <em role="alert">{error}</em>}
+      {!!value && value > 28 && <p className="mut xs">{t.payDayShort}</p>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { announceDebt, linkFor, writePayments } from "@/lib/flow";
 import { handler, HttpError, need } from "@/lib/http";
-import { split, validPhone } from "@/lib/shared";
+import { split, validPayDay, validPhone } from "@/lib/shared";
 
 /** Phones in stock whose IMEI ends with these four digits. Cashiers may look one up, but not list the whole stock. */
 export const GET = handler(async (req) => {
@@ -25,7 +25,7 @@ export const POST = handler(async (req) => {
   need(b.kind === "installment" && typeof b.request_id === "string" && /^[\w-]{8,64}$/.test(b.request_id));
   const name = typeof b.name === "string" ? b.name.trim().slice(0, 120) : "";
   need(name && typeof b.phone === "string" && validPhone(b.phone), "fields");
-  need(Number.isInteger(b.months) && b.months >= 1 && b.months <= 24 && amount(b.down, 0) && b.down < b.price);
+  need(Number.isInteger(b.months) && b.months >= 1 && b.months <= 24 && amount(b.down, 0) && b.down < b.price && validPayDay(b.pay_day));
 
   const [dup] = await sql`select id from orders where request_id = ${b.request_id}`;
   if (dup) return { id: dup.id, link: linkFor(dup.id) };
@@ -35,9 +35,9 @@ export const POST = handler(async (req) => {
     const items = [{ id: 0, name: [u.brand, u.model, u.note].filter(Boolean).join(" "), price: b.price, qty: 1 }];
     // tg_id 0: a customer who bought in the shop and is not known to the bot.
     const [o] = await tx`insert into orders (request_id, tg_id, pay_type, items, total, details, status, sold_at)
-      values (${b.request_id}, 0, 'installment', ${tx.json(items)}, ${b.price}, ${tx.json({ first_name: name, phone: b.phone.trim().slice(0, 40), source: "shop" })}, 'active', now()) returning id`;
+      values (${b.request_id}, 0, 'installment', ${tx.json(items)}, ${b.price}, ${tx.json({ first_name: name, phone: b.phone.trim().slice(0, 40), pay_day: String(b.pay_day), source: "shop" })}, 'active', now()) returning id`;
     await tx`update units set order_id = ${o.id} where id = ${b.unit_id}`;
-    await writePayments(tx, o.id, b.down, split(b.price - b.down, b.months), b.method);
+    await writePayments(tx, o.id, b.down, split(b.price - b.down, b.months), b.method, b.pay_day);
     return o.id as number;
   });
   if (!id) throw new HttpError(409, "not_in_stock");

@@ -86,3 +86,4 @@ a.tel{color:var(--acc-ink);font-weight:600;text-decoration:none}
 .steps{margin:0;padding-left:20px;display:grid;gap:6px;color:var(--mut)}.two .wide{grid-column:1/-1}.qr{width:min(100%,240px);margin:auto;border-radius:12px}
 .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 a.btn{text-decoration:none}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.days button{min-height:44px;border-radius:12px;background:var(--card);font-weight:600;font-variant-numeric:tabular-nums}.card .days button{background:var(--sunk)}.days button[aria-pressed=true]{background:var(--metal);color:var(--on)}.field.err .days{outline:1.5px solid var(--bad);outline-offset:4px;border-radius:12px}

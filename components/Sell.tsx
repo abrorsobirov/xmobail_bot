@@ -1,9 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
-import { money, split, validPhone, type PayMethod, type Unit } from "@/lib/shared";
+import { dueDates, money, split, todayMoscow, validPhone, type PayMethod, type Unit } from "@/lib/shared";
 import { api, buzz, newId, send } from "@/lib/client";
 import { LinkBox } from "./LinkBox";
-import { Field, useApp } from "./ui";
+import { DayPicker, dayText, Field, useApp } from "./ui";
 
 const digits = (s: string) => s.replace(/\D/g, "").slice(0, 9);
 const MONTH_CHOICES = [1, 2, 3, 4, 5, 6, 9, 12];
@@ -14,13 +14,14 @@ export function SellForm({ unit, onDone, onCancel }: { unit: Unit; onDone: (link
   const [kind, setKind] = useState<"sold" | "installment">("sold");
   const [price, setPrice] = useState(""), [down, setDown] = useState<string | null>(null);
   const [name, setName] = useState(""), [phone, setPhone] = useState(""), [months, setMonths] = useState(3);
+  const [payDay, setPayDay] = useState<number>();
   const [method, setMethod] = useState<PayMethod>("cash");
   const [tried, setTried] = useState(false), [busy, setBusy] = useState(false);
   const requestId = useRef(newId());
   const total = Number(price), inst = kind === "installment";
   // Half up front unless staff type something else.
   const first = down === null ? Math.ceil(total / 2) : Number(down);
-  const bad = { price: !total, name: inst && !name.trim(), phone: inst && !validPhone(phone), down: inst && total > 0 && first >= total };
+  const bad = { price: !total, name: inst && !name.trim(), phone: inst && !validPhone(phone), down: inst && total > 0 && first >= total, day: inst && !payDay };
   const m = (n: number) => money(n, settings.currency);
   const parts = inst && total > 0 && !bad.down ? split(total - first, months) : null;
 
@@ -28,7 +29,7 @@ export function SellForm({ unit, onDone, onCancel }: { unit: Unit; onDone: (link
     if (Object.values(bad).some(Boolean)) { setTried(true); buzz("bad"); return; }
     setBusy(true);
     try {
-      const r = await send("/api/admin/sell", "POST", { request_id: requestId.current, unit_id: unit.id, kind, price: total, method, ...(inst ? { name, phone, months, down: first } : {}) });
+      const r = await send("/api/admin/sell", "POST", { request_id: requestId.current, unit_id: unit.id, kind, price: total, method, ...(inst ? { name, phone, months, down: first, pay_day: payDay } : {}) });
       buzz("ok"); toast(inst ? `${name.trim()} nomiga ${months} oyga yozildi` : "Sotildi deb belgilandi"); onDone(r.link);
     } catch (e) { toast((e as Error).message === "not_in_stock" ? "Bu telefon allaqachon sotilgan" : "Saqlanmadi, qayta urining"); setBusy(false); }
   };
@@ -44,6 +45,7 @@ export function SellForm({ unit, onDone, onCancel }: { unit: Unit; onDone: (link
         <Field label="Mijozning telefoni" type="tel" inputMode="tel" placeholder="+" value={phone} onChange={setPhone} error={tried && bad.phone ? "Raqamni to'liq yozing" : undefined} />
         <div className="field"><span>Necha oyga</span><div className="picks">{MONTH_CHOICES.map((n) =>
           <button key={n} className="chip" aria-pressed={months === n} onClick={() => { buzz(); setMonths(n); }}>{n} oy</button>)}</div></div>
+        <DayPicker label="Mijoz har oyning qaysi kuni to'laydi" value={payDay} onChange={setPayDay} error={tried && bad.day ? "Kunni tanlang" : undefined} />
         <Field label={`Hozir to'lagani, ${settings.currency}`} inputMode="numeric" value={down === null ? (total ? String(first) : "") : down} onChange={(s) => setDown(digits(s))} error={tried && bad.down ? "Umumiy narxdan kam bo'lsin" : undefined} />
       </>}
       {(!inst || first > 0) && <div className="seg" role="group" aria-label="To'lov usuli">
@@ -51,6 +53,7 @@ export function SellForm({ unit, onDone, onCancel }: { unit: Unit; onDone: (link
         <button aria-pressed={method === "card"} onClick={() => setMethod("card")}>Karta</button>
       </div>}
       {parts && <p className="note i num">Qoldi: {m(total - first)}. {months} oy davomida oyiga {m(parts[0])}{parts[months - 1] !== parts[0] && `, oxirgi oyda ${m(parts[months - 1])}`}.</p>}
+      {parts && payDay && <div className="lines sm">{dueDates(todayMoscow(), payDay, months).map((x, i) => <div key={x}><span>{dayText(x)}</span><span>{m(parts[i])}</span></div>)}</div>}
       <button className="btn" disabled={busy} onClick={save}>{busy ? "Saqlanmoqda…" : inst ? "Muddatli to'lovga berildi" : "Sotildi"}</button>
       <button className="btn alt" disabled={busy} onClick={onCancel}>Ortga</button>
     </div>

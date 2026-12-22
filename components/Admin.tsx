@@ -171,6 +171,7 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
             <p className="mut sm">№{o.id} · {itemsText(o.items)}</p>
             <div className="lines sm">
               <div><span>Telefon</span>{tel(o.details.phone)}</div>
+              {o.details.pay_day && <div><span>To'lov kuni</span><span>har oyning {o.details.pay_day}-sanasi</span></div>}
               {o.payments.map((p) => <div key={p.n}><span>{p.n ? dayText(p.due) : "Boshlang'ich to'lov"}</span>
                 <span style={{ color: p.paid_at ? "var(--ok)" : p === next && late ? "var(--bad)" : undefined }}>{m(p.amount)}{p.paid_at && ` · ${METHOD[p.method ?? "cash"]}`}</span></div>)}
               <div><span>Qoldi</span><span>{m(left(o))}</span></div>
@@ -206,6 +207,7 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
           <div className="lines sm">
             <div><span>{o.pay_type === "cash" ? "Naqd" : `Muddatli, ${monthsOf(o)} oy`}</span><span>{m(o.total)}</span></div>
             {o.pay_type === "installment" && !shop(o) && <div><span>Hozir / oyiga</span><span>{m(plan(o.total).down)} / {m(plan(o.total).monthly)}</span></div>}
+            {d.pay_day && <div><span>To'lov kuni</span><span>har oyning {d.pay_day}-sanasi</span></div>}
             <div><span>Mijoz</span><span>{fullName(o)}</span></div>
             <div><span>Telefon</span>{tel(d.phone)}</div>
             {d.extra_phone && <div><span>{d.extra_name}</span>{tel(d.extra_phone)}</div>}

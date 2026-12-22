@@ -1,7 +1,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import { db, getSettings } from "./db";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { BOT, METHOD, money, plan, type Action, type PayMethod, type PayType, type Status } from "./shared";
+import { BOT, dueDates, METHOD, money, plan, todayMoscow, type Action, type PayMethod, type PayType, type Status } from "./shared";
 import { staffIds } from "./staff";
 import { esc, tg } from "./telegram";
 
@@ -25,11 +25,12 @@ export async function tell(chat: string, text: string, reply_markup?: object) {
   try { await tg("sendMessage", { chat_id: chat, text, ...(reply_markup && { reply_markup }) }); return true; } catch (e) { console.error((e as Error).message); return false; }
 }
 
-/** Payment 0 is what was taken on the spot; the parts follow on the same day of each next month. */
-export async function writePayments(tx: Sql | TransactionSql, id: number, down: number, parts: number[], method: PayMethod) {
-  if (down > 0) await tx`insert into payments (order_id, n, due, amount, paid_at, method) values (${id}, 0, (now() at time zone 'Europe/Moscow')::date, ${down}, now(), ${method})`;
+/** Payment 0 is what was taken on the spot; the parts follow in the next months, on the chosen day or else on today's. */
+export async function writePayments(tx: Sql | TransactionSql, id: number, down: number, parts: number[], method: PayMethod, payDay?: number) {
+  const today = todayMoscow(), dates = dueDates(today, payDay || Number(today.slice(8)), parts.length);
+  if (down > 0) await tx`insert into payments (order_id, n, due, amount, paid_at, method) values (${id}, 0, ${today}::date, ${down}, now(), ${method})`;
   for (const [i, amount] of parts.entries())
-    await tx`insert into payments (order_id, n, due, amount) values (${id}, ${i + 1}, ((now() at time zone 'Europe/Moscow')::date + make_interval(months => ${i + 1}::int))::date, ${amount})`;
+    await tx`insert into payments (order_id, n, due, amount) values (${id}, ${i + 1}, ${dates[i]}::date, ${amount})`;
 }
 
 const linkCode = (id: number) => createHmac("sha256", process.env.WEBHOOK_SECRET ?? "").update(`link:${id}`).digest("base64url").slice(0, 20);
@@ -124,7 +125,7 @@ export async function act(id: number, action: Action, method: PayMethod = "cash"
       returning tg_id::text, pay_type, total, details`;
     if (o && action === "down") {
       const p = plan(o.total);
-      await writePayments(tx, id, p.down, p.parts, method);
+      await writePayments(tx, id, p.down, p.parts, method, Number(done.details.pay_day));
     }
     return o;
   });

@@ -93,6 +93,17 @@ export function plan(total: number) {
   return { down, parts, monthly: parts[0], last: parts[MONTHS - 1] };
 }
 
+export const todayMoscow = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Moscow" });
+export const validPayDay = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 31;
+/** Due dates on the chosen day of each month after `today`; a shorter month uses its last day. */
+export function dueDates(today: string, day: number, months: number) {
+  const [y, m] = today.split("-").map(Number);
+  return Array.from({ length: months }, (_, i) => {
+    const last = new Date(Date.UTC(y, m + i + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m + i, Math.min(day, last))).toISOString().slice(0, 10);
+  });
+}
+
 /** Equal monthly parts in whole units, with rounding absorbed by the last one. */
 export function split(rest: number, months: number) {
   const each = Math.floor(rest / months);

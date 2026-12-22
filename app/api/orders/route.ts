@@ -2,10 +2,9 @@ import { db, getSettings } from "@/lib/db";
 import { checkScreenshot } from "@/lib/ocr";
 import { buttons, SELECT_PAYMENTS } from "@/lib/flow";
 import { handler, HttpError, need } from "@/lib/http";
-import { todayMoscow } from "@/lib/report";
 import { staffIds } from "@/lib/staff";
 import { esc, tg } from "@/lib/telegram";
-import { docsFor, LOCATION_REQUIRED, money, MONTHS, needsPatent, PASSPORT_FIELDS, passportProblems, plan, validPhone, type OrderItem, type PayType, type RegVia } from "@/lib/shared";
+import { docsFor, dueDates, LOCATION_REQUIRED, money, MONTHS, needsPatent, PASSPORT_FIELDS, passportProblems, plan, todayMoscow, validPayDay, validPhone, type OrderItem, type PayType, type RegVia } from "@/lib/shared";
 
 export const maxDuration = 60;
 
@@ -68,6 +67,8 @@ export const POST = handler(async (req, { user }) => {
       if (typeof v === "string") pass[k] = v.trim().slice(0, 200);
     }
     need(!Object.keys(passportProblems(pass, todayMoscow())).length, "fields");
+    need(validPayDay(input.pay_day), "fields");
+    d.pay_day = String(input.pay_day);
     const l = input.place;
     if (l && [l.lat, l.lon].every(Number.isFinite) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180) {
       const at = `${l.lat.toFixed(6)},${l.lon.toFixed(6)}`, [lat, lon] = at.split(",");
@@ -118,7 +119,8 @@ export const POST = handler(async (req, { user }) => {
     pay === "cash" ? "💵 Naqd to'lov" : `📅 Muddatli to'lov, ${MONTHS} oy`, "",
     ...items.map((i) => `• ${esc(i.name)} × ${i.qty} = ${m(i.price * i.qty)}`),
     `<b>Jami: ${m(total)}</b>`,
-    ...(pay === "installment" ? [`Boshlang'ich to'lov: ${m(p.down)}`, `Oyiga: ${m(p.monthly)}`] : []), "",
+    ...(pay === "installment" ? [`Boshlang'ich to'lov: ${m(p.down)}`, `Oyiga: ${m(p.monthly)}`, `📆 To'lov kuni: har oyning ${d.pay_day}-sanasi`,
+      ...dueDates(todayMoscow(), Number(d.pay_day), p.parts.length).map((x, i) => `   ${dmy(x)}: ${m(p.parts[i])}`)] : []), "",
     `👤 ${esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "))}`,
     `📞 ${esc(d.phone)}`,
     ...(pass.citizenship ? ["", `🌍 Fuqaroligi: ${esc(COUNTRY[pass.citizenship]!)}`, `🪪 Pasport: ${esc(pass.passport_number.toUpperCase())}`, `Tug'ilgan sana: ${dmy(pass.birth_date)}`,

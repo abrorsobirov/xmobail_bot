@@ -1,9 +1,8 @@
 import { db, getSettings } from "./db";
-import { money, type Report } from "./shared";
+import { money, todayMoscow, type Report } from "./shared";
 import { esc } from "./telegram";
 
 const TZ = "Europe/Moscow";
-export const todayMoscow = () => new Date().toLocaleDateString("sv-SE", { timeZone: TZ });
 
 export async function report(date: string): Promise<Report> {
   const sql = await db();
