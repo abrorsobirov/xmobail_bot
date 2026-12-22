@@ -42,6 +42,7 @@ A changed value takes effect only after a new deploy. After changing `BOT_TOKEN`
 ## Rules that are easy to break
 
 - One look only: black and silver, chosen by Abror; there is no light theme.
+- The logo is the shop's sign in a circle: `public/logo.webp` (header), `app/icon.png`. The same picture is the bot's profile photo, set with the Bot API method `setMyProfilePhoto`.
 - The shop has three sections (`SECTIONS`): new phones, used phones (b/u), accessories. Phones carry a `condition` and a `brand`; search covers all sections.
 - Identity photos (face, passport, registration, migration card), citizenship, location and typed passport details are never stored: `app/api/orders/route.ts` sends them to staff in Telegram and forgets them.
 - Documents and the face are live camera only. The Amina screenshot is the only picture taken from the gallery.

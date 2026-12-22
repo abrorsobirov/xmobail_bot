@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ArrowLeft, Headphones, PackageOpen, Phone, RefreshCw, Search, SearchX, Smartphone } from "lucide-react";
 import { BRANDS, CATEGORIES, money, OTHER, plan, SECTIONS, sectionOf, type Product, type Section } from "@/lib/shared";
 import { buzz } from "@/lib/client";
-import { Empty, PaySeg, Pic, PlanCard, priceOf, useApp, useBack } from "./ui";
+import { Logo, Empty, PaySeg, Pic, PlanCard, priceOf, useApp, useBack } from "./ui";
 
 // Filters outlive the component so that returning from a product keeps the list as it was.
 let lastQuery = "", lastSection: Section = "new", lastSub = "all";
@@ -28,7 +28,7 @@ export function Shop({ onOpen, onLang }: { onOpen: (id: number) => void; onLang:
   return (
     <div className="stack" style={{ gap: 14 }}>
       <header className="row between">
-        <h1 className="logo"><i>x</i>mobail</h1>
+        <h1 className="brand"><Logo /></h1>
         <div className="row" style={{ gap: 8 }}>
           {settings.phone && <a className="icon" href={`tel:${settings.phone.replace(/[^+\d]/g, "")}`} aria-label={t.call}><Phone size={19} /></a>}
           <button className="lang" onClick={onLang}>{lang === "uz" ? "Русский" : "O'zbekcha"}</button>

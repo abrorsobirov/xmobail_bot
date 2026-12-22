@@ -4,7 +4,7 @@ import { House, Package, Send, Settings2, ShoppingBag, WifiOff } from "lucide-re
 import type { PayType, Product, Settings } from "@/lib/shared";
 import { DICT, type Lang } from "@/lib/i18n";
 import { api, buzz, store, wa } from "@/lib/client";
-import { AppCtx, Empty, type Cart, type Ctx } from "./ui";
+import { Logo, AppCtx, Empty, type Cart, type Ctx } from "./ui";
 import { ProductView, Shop } from "./Shop";
 import { CartView } from "./CartView";
 import { Checkout } from "./Checkout";
@@ -73,7 +73,7 @@ export default function App() {
   if (fail) return <main className="app"><Empty icon={<WifiOff size={44} />} title={t.loadFail} hint={fail === "net" ? t.e_net : undefined} action={t.retry} onAction={start} /></main>;
   if (!ctx || !boot) return (
     <main className="app stack" aria-busy="true">
-      <div className="logo"><i>x</i>mobail</div>
+      <div className="brand"><Logo /></div>
       <div className="sk" style={{ height: 52 }} />
       <div className="grid">{[0, 1, 2, 3].map((i) => <div key={i} className="sk" style={{ height: 250 }} />)}</div>
     </main>

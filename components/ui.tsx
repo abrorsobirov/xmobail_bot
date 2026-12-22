@@ -113,6 +113,9 @@ export function Picker<T extends string>({ label, placeholder, value, options, o
   );
 }
 
+/** The shop's sign in a circle, with the name beside it. */
+export const Logo = () => <><img src="/logo.webp" alt="" width={56} height={56} /><span className="logo"><i>x</i>mobail</span></>;
+
 export function Empty({ icon, title, hint, action, onAction }: { icon: React.ReactNode; title: string; hint?: string; action?: string; onAction?: () => void }) {
   return <div className="empty">{icon}<h2>{title}</h2>{hint && <p className="mut sm">{hint}</p>}{action && <button className="btn" onClick={onAction}>{action}</button>}</div>;
 }
