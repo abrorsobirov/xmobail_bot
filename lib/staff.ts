@@ -63,6 +63,13 @@ export async function login(user: TgUser, password: string): Promise<Role> {
   return hit.role;
 }
 
+/** Locks the panel until the next password. A cashier still gets the bot's messages; the owner stops being a cashier if they signed in as one. */
+export async function logout(id: number) {
+  const sql = await db();
+  if ((await ownerIds()).includes(id)) await sql`delete from staff where tg_id = ${id}`;
+  else await sql`update staff set until = now() where tg_id = ${id}`;
+}
+
 /** Changing a password signs out everyone who used the old one, except the person changing it. */
 export async function setPasswords(user: TgUser, next: Partial<Record<Role, string>>) {
   const sql = await db();

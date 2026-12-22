@@ -42,7 +42,7 @@ export function Admin({ onDeep }: { onDeep: (v: boolean) => void }) {
   useEffect(load, [load]);
   if (fail) return <button className="btn alt" onClick={load}>Yuklanmadi. Qayta urinish</button>;
   if (!gate) return <div className="sk" style={{ height: 220 }} />;
-  if (gate.role) return <Panel role={gate.role} onDeep={onDeep} />;
+  if (gate.role) return <Panel role={gate.role} onDeep={onDeep} onOut={() => { setPw(""); setErr(""); load(); }} />;
   if (gate.setup) return <div className="stack l"><div><h1>Parollarni o'rnating</h1><p className="mut">Bu parollar bilan admin va kassir Boshqaruv bo'limiga kiradi.</p></div><Passwords first onDone={load} /></div>;
   const login = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr("");
@@ -62,13 +62,14 @@ export function Admin({ onDeep }: { onDeep: (v: boolean) => void }) {
 const TABS = { orders: "Buyurtmalar", sell: "Sotish", debts: "Qarzlar", stock: "Ombor", daily: "Hisobot", products: "Do'kon mahsulotlari", settings: "Sozlamalar" };
 type Tab = keyof typeof TABS;
 
-function Panel({ role, onDeep }: { role: Role; onDeep: (v: boolean) => void }) {
+function Panel({ role, onDeep, onOut }: { role: Role; onDeep: (v: boolean) => void; onOut: () => void }) {
   const { products, settings, reload, toast } = useApp();
   const [tab, setTab] = useState<Tab>("orders");
   const [edit, setEdit] = useState<Product | "new" | null>(null);
   const close = useCallback(() => { setEdit(null); onDeep(false); }, [onDeep]);
   const open = (p: Product | "new") => { buzz(); setEdit(p); onDeep(true); window.scrollTo(0, 0); };
   const [sure, setSure] = useState(false);
+  const out = async () => { try { await send("/api/panel", "POST", { action: "logout" }); buzz("ok"); onOut(); } catch { toast("Chiqilmadi, qayta urining"); } };
   if (edit) return <Editor p={edit === "new" ? null : edit} onClose={close} />;
   const dropSamples = async () => {
     if (!sure) return setSure(true);
@@ -78,7 +79,7 @@ function Panel({ role, onDeep }: { role: Role; onDeep: (v: boolean) => void }) {
   const tabs = (Object.keys(TABS) as Tab[]).filter((k) => role === "admin" || k === "orders" || k === "sell" || k === "debts");
   return (
     <div className="stack">
-      <div className="row between"><h1>Boshqaruv</h1><span className="tag">{role === "admin" ? "Admin" : "Kassir"}</span></div>
+      <div className="row between"><h1>Boshqaruv</h1><div className="row" style={{ gap: 8 }}><span className="tag">{role === "admin" ? "Admin" : "Kassir"}</span><button className="lang" onClick={out}>Chiqish</button></div></div>
       <div className="chips">{tabs.map((k) => <button key={k} className="chip" aria-pressed={tab === k} onClick={() => { buzz(); setTab(k); }}>{TABS[k]}</button>)}</div>
       {tab === "orders" && <AdminOrders key="o" />}
       {tab === "sell" && <Sell />}

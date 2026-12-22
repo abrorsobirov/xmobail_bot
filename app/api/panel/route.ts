@@ -1,5 +1,5 @@
 import { handler, HttpError, need } from "@/lib/http";
-import { login, needsSetup, ownerIds, setPasswords, staffOf } from "@/lib/staff";
+import { login, logout, needsSetup, ownerIds, setPasswords, staffOf } from "@/lib/staff";
 
 export const GET = handler(async (_req, { user }) => {
   const s = await staffOf(user.id);
@@ -9,6 +9,7 @@ export const GET = handler(async (_req, { user }) => {
 export const POST = handler(async (req, { user }) => {
   const b = await req.json();
   if (b.action === "login") { need(typeof b.password === "string" && b.password.length <= 100); return { role: await login(user, b.password) }; }
+  if (b.action === "logout") { await logout(user.id); return { role: null }; }
   need(b.action === "set");
   for (const k of ["admin", "cashier"]) need(b[k] === undefined || typeof b[k] === "string");
   if (await needsSetup()) {
