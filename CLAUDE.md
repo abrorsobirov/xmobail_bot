@@ -55,7 +55,7 @@ A changed value takes effect only after a new deploy. After changing `BOT_TOKEN`
 - The customer (or staff, for a shop sale) picks the day of the month for paying (`details.pay_day`, 1 to 31). Payments fall on that day in the months after the first payment, or on the last day of a shorter month (`dueDates` in `lib/shared.ts`).
 - `Rozilik` and other staff actions go through `lib/flow.ts` from both the bot and the panel; each checks the current status, so a repeated tap does nothing.
 - `Chiqish` in the panel signs out (`logout` in `lib/staff.ts`), so one person can switch between the admin and cashier passwords.
-- Stock and reports are for the admin only; cashiers see orders and debts, and sell a phone by the last 4 digits of its IMEI (`Sotish`, `app/api/admin/sell`).
+- Stock and reports are for the admin only; cashiers see orders and debts, add and edit shop products (only the admin deletes them), and sell a phone by the last 4 digits of its IMEI (`Sotish`, `app/api/admin/sell`).
 - Shop installments have their own number of months and first payment. They are saved as an order with `tg_id = 0` and `details.source = "shop"`, so nobody is messaged but staff.
 - Monthly reminders: `/api/cron/remind` runs daily at 12:00 Moscow (`lib/remind.ts`). From 5 days before the due date the customer gets one message a day until the month is paid; after the due date every other day, because Russian law (230-FZ, art. 7) allows four messages a week about an overdue debt. The language is the one picked in the app (`langs`).
 - A shop customer is tied to the bot by the link or QR code shown after the sale and under `Qarzlar` (`linkFor` in `lib/flow.ts`, signed with `WEBHOOK_SECRET`, works once). Staff get a list of customers the bot cannot write to.

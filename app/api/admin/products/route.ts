@@ -24,8 +24,9 @@ export const POST = handler(async (req) => {
     return r[0];
   }
   return (await sql`insert into products ${sql(row)} returning id`)[0];
-}, { admin: true });
+}, { staff: true });
 
+/** Cashiers add and edit products; only the admin deletes them. */
 export const DELETE = handler(async (req) => {
   const q = new URL(req.url).searchParams;
   const sql = await db();

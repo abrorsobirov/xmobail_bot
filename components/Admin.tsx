@@ -28,7 +28,7 @@ function Passwords({ first, onDone }: { first: boolean; onDone: () => void }) {
   return <div className="stack">
     <Field label={first ? "Admin paroli" : "Yangi admin paroli"} autoComplete="new-password" value={a} maxLength={100} onChange={setA} />
     <Field label={first ? "Kassir paroli" : "Yangi kassir paroli"} autoComplete="new-password" value={c} maxLength={100} onChange={setC} />
-    <p className="mut sm">Kamida 6 ta belgi. {first ? "Kassir buyurtma va qarzlarni ko'radi hamda telefon sotadi." : "Bo'sh qoldirilgan parol o'zgarmaydi. Parol almashsa, eski parol bilan kirganlar chiqarib yuboriladi."}</p>
+    <p className="mut sm">Kamida 6 ta belgi. {first ? "Kassir buyurtma va qarzlarni ko'radi, telefon sotadi va do'konga tovar qo'yadi." : "Bo'sh qoldirilgan parol o'zgarmaydi. Parol almashsa, eski parol bilan kirganlar chiqarib yuboriladi."}</p>
     {err && <p className="note" role="alert">{err}</p>}
     <button className="btn" disabled={busy} onClick={save}>Parolni saqlash</button>
   </div>;
@@ -70,13 +70,13 @@ function Panel({ role, onDeep, onOut }: { role: Role; onDeep: (v: boolean) => vo
   const open = (p: Product | "new") => { buzz(); setEdit(p); onDeep(true); window.scrollTo(0, 0); };
   const [sure, setSure] = useState(false);
   const out = async () => { try { await send("/api/panel", "POST", { action: "logout" }); buzz("ok"); onOut(); } catch { toast("Chiqilmadi, qayta urining"); } };
-  if (edit) return <Editor p={edit === "new" ? null : edit} onClose={close} />;
+  if (edit) return <Editor p={edit === "new" ? null : edit} canDelete={role === "admin"} onClose={close} />;
   const dropSamples = async () => {
     if (!sure) return setSure(true);
     try { await api("/api/admin/products?samples=1", { method: "DELETE" }); await reload(); toast("Namunalar o'chirildi"); } catch { toast("O'chirilmadi, qayta urining"); }
     setSure(false);
   };
-  const tabs = (Object.keys(TABS) as Tab[]).filter((k) => role === "admin" || k === "orders" || k === "sell" || k === "debts");
+  const tabs = (Object.keys(TABS) as Tab[]).filter((k) => role === "admin" || ["orders", "sell", "debts", "products"].includes(k));
   return (
     <div className="stack">
       <div className="row between"><h1>Boshqaruv</h1><div className="row" style={{ gap: 8 }}><span className="tag">{role === "admin" ? "Admin" : "Kassir"}</span><button className="lang" onClick={out}>Chiqish</button></div></div>
@@ -88,7 +88,7 @@ function Panel({ role, onDeep, onOut }: { role: Role; onDeep: (v: boolean) => vo
       {tab === "daily" && <Daily />}
       {tab === "products" && <>
         <button className="btn" onClick={() => open("new")}><Plus size={20} />Mahsulot qo'shish</button>
-        {products.some((p) => p.is_sample) && <div className="note i stack">
+        {role === "admin" && products.some((p) => p.is_sample) && <div className="note i stack">
           <span>Do'konda namunaviy mahsulotlar turibdi. O'zingiznikini qo'shgach, ularni o'chiring.</span>
           <button className="btn bad s" onClick={dropSamples}>{sure ? "Ha, hamma namunani o'chirish" : "Namunalarni o'chirish"}</button></div>}
         {products.map((p) => (
@@ -235,7 +235,7 @@ async function shrink(file: File): Promise<Blob> {
   return toJpeg(img, img.width, img.height, 1200);
 }
 
-function Editor({ p, onClose }: { p: Product | null; onClose: () => void }) {
+function Editor({ p, canDelete, onClose }: { p: Product | null; canDelete: boolean; onClose: () => void }) {
   const { settings, reload, toast, t } = useApp();
   const [v, setV] = useState({ name: p?.name ?? "", description: p?.description ?? "", cash: p ? String(p.price_cash) : "", inst: p ? String(p.price_installment) : "", category: (p?.category ?? "phones") as Category, brand: p?.brand || "Samsung", condition: (p?.condition ?? "new") as Condition, in_stock: p?.in_stock ?? true });
   const [images, setImages] = useState<number[]>(p?.images ?? []);
@@ -289,7 +289,7 @@ function Editor({ p, onClose }: { p: Product | null; onClose: () => void }) {
         {inst > 0 && <p className="mut sm num">Mijoz hozir {money(plan(inst).down, settings.currency)}, keyin 3 oy davomida {money(plan(inst).monthly, settings.currency)} to'laydi.</p>}
         <Field label="Tavsif" area value={v.description} onChange={(description) => setV({ ...v, description })} />
         <label className="check card" style={{ alignItems: "center" }}><input type="checkbox" checked={v.in_stock} onChange={(e) => setV({ ...v, in_stock: e.target.checked })} /><span className="b">Sotuvda bor</span></label>
-        {p && <button className="btn bad" onClick={del}>{sure ? "Ha, butunlay o'chirish" : "Mahsulotni o'chirish"}</button>}
+        {p && canDelete && <button className="btn bad" onClick={del}>{sure ? "Ha, butunlay o'chirish" : "Mahsulotni o'chirish"}</button>}
       </div>
       <div className="bar"><div><button className="btn" disabled={busy || up} onClick={save}>{busy ? "Saqlanmoqda…" : "Saqlash"}</button></div></div>
     </div>

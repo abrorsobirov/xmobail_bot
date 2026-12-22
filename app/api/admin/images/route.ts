@@ -7,4 +7,4 @@ export const POST = handler(async (req) => {
   need(data.length > 100 && data.length < 2_000_000);
   const sql = await db();
   return (await sql`insert into images (mime, data) values (${type}, ${data}) returning id`)[0];
-}, { admin: true });
+}, { staff: true });
