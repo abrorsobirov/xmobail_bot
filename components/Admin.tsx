@@ -1,11 +1,13 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ImagePlus, LoaderCircle, Plus, X } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { BRANDS, CATEGORIES, METHOD, money, MONTHS, plan, sectionOf, SECTIONS, STATUSES, type Category, type Condition, type Order, type PayMethod, type Product, type Settings, type Status, validImei } from "@/lib/shared";
-import { api, buzz, send, toJpeg } from "@/lib/client";
+import { api, buzz, send } from "@/lib/client";
 import { dayText, Field, itemsText, Pic, useApp, useBack } from "./ui";
 import { when } from "./Orders";
 import { LinkBox } from "./LinkBox";
+import { AddPhone } from "./AddPhone";
+import { Photos } from "./Photos";
 import { Sell } from "./Sell";
 import { Daily, Stock } from "./Stock";
 
@@ -70,7 +72,8 @@ function Panel({ role, onDeep, onOut }: { role: Role; onDeep: (v: boolean) => vo
   const open = (p: Product | "new") => { buzz(); setEdit(p); onDeep(true); window.scrollTo(0, 0); };
   const [sure, setSure] = useState(false);
   const out = async () => { try { await send("/api/panel", "POST", { action: "logout" }); buzz("ok"); onOut(); } catch { toast("Chiqilmadi, qayta urining"); } };
-  if (edit) return <Editor p={edit === "new" ? null : edit} canDelete={role === "admin"} onClose={close} />;
+  if (edit === "new") return <NewProduct onClose={close} />;
+  if (edit) return <Editor p={edit} canDelete={role === "admin"} onClose={close} />;
   const dropSamples = async () => {
     if (!sure) return setSure(true);
     try { await api("/api/admin/products?samples=1", { method: "DELETE" }); await reload(); toast("Namunalar o'chirildi"); } catch { toast("O'chirilmadi, qayta urining"); }
@@ -230,14 +233,20 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
   </>;
 }
 
-async function shrink(file: File): Promise<Blob> {
-  const img = await createImageBitmap(file);
-  return toJpeg(img, img.width, img.height, 1200);
+/** Phones always come in by IMEI, so the stock and the shop never differ. */
+function NewProduct({ onClose }: { onClose: () => void }) {
+  const [kind, setKind] = useState<"phone" | "accessory">("phone");
+  useBack(onClose);
+  const top = <>
+    <div className="row"><button className="icon" onClick={onClose} aria-label="Orqaga"><ArrowLeft size={21} /></button><h1>Yangi mahsulot</h1></div>
+    <div className="seg"><button aria-pressed={kind === "phone"} onClick={() => setKind("phone")}>Telefon</button><button aria-pressed={kind === "accessory"} onClick={() => setKind("accessory")}>Aksessuar</button></div>
+  </>;
+  return kind === "phone" ? <div className="stack l">{top}<AddPhone onAdded={onClose} /></div> : <Editor p={null} top={top} onClose={onClose} />;
 }
 
-function Editor({ p, canDelete, onClose }: { p: Product | null; canDelete: boolean; onClose: () => void }) {
+function Editor({ p, top, canDelete, onClose }: { p: Product | null; top?: React.ReactNode; canDelete?: boolean; onClose: () => void }) {
   const { settings, reload, toast, t } = useApp();
-  const [v, setV] = useState({ name: p?.name ?? "", description: p?.description ?? "", cash: p ? String(p.price_cash) : "", inst: p ? String(p.price_installment) : "", category: (p?.category ?? "phones") as Category, brand: p?.brand || "Samsung", condition: (p?.condition ?? "new") as Condition, in_stock: p?.in_stock ?? true });
+  const [v, setV] = useState({ name: p?.name ?? "", description: p?.description ?? "", cash: p ? String(p.price_cash) : "", inst: p ? String(p.price_installment) : "", category: (p?.category ?? "headphones") as Category, brand: p?.brand || "Samsung", condition: (p?.condition ?? "new") as Condition, in_stock: p?.in_stock ?? true });
   const [images, setImages] = useState<number[]>(p?.images ?? []);
   const [busy, setBusy] = useState(false);
   const [up, setUp] = useState(false);
@@ -247,15 +256,6 @@ function Editor({ p, canDelete, onClose }: { p: Product | null; canDelete: boole
   const cash = Number(v.cash), inst = Number(v.inst);
   const bad = { name: !v.name.trim(), cash: !cash, inst: !inst };
   const digits = (s: string) => s.replace(/\D/g, "").slice(0, 9);
-  const add = async (files: FileList | null) => {
-    setUp(true);
-    for (const f of [...(files ?? [])].slice(0, 6 - images.length))
-      try {
-        const r = await api<{ id: number }>("/api/admin/images", { method: "POST", body: await shrink(f), headers: { "content-type": "image/jpeg" } });
-        setImages((x) => [...x, r.id]);
-      } catch { toast("Rasm yuklanmadi. JPG yoki PNG rasm tanlang"); }
-    setUp(false);
-  };
   const save = async () => {
     if (bad.name || bad.cash || bad.inst) { setTried(true); buzz("bad"); return; }
     setBusy(true);
@@ -270,15 +270,12 @@ function Editor({ p, canDelete, onClose }: { p: Product | null; canDelete: boole
   };
   return (
     <div className="stack l">
-      <div className="row"><button className="icon" onClick={onClose} aria-label="Orqaga"><ArrowLeft size={21} /></button><h1>{p ? "Mahsulotni tahrirlash" : "Yangi mahsulot"}</h1></div>
+      {top ?? <div className="row"><button className="icon" onClick={onClose} aria-label="Orqaga"><ArrowLeft size={21} /></button><h1>Mahsulotni tahrirlash</h1></div>}
       <div className="stack">
-        <div className="field"><span>Rasmlar (6 tagacha)</span><div className="thumbs">
-          {images.map((id) => <div key={id}><img src={`/api/img/${id}`} alt="" /><button className="x" aria-label="Rasmni olib tashlash" onClick={() => setImages(images.filter((x) => x !== id))}><X /></button></div>)}
-          {images.length < 6 && <label>{up ? <LoaderCircle className="spin" /> : <ImagePlus />}<input className="vh" type="file" accept="image/*" multiple disabled={up} aria-label="Rasm qo'shish" onChange={(e) => { add(e.target.files); }} /></label>}
-        </div></div>
-        <Field label="Nomi" value={v.name} maxLength={120} placeholder="iPhone 15 128 GB" onChange={(name) => setV({ ...v, name })} error={tried && bad.name ? "Nomini yozing" : undefined} />
-        <div className="field"><span>Bo'lim</span><div className="seg">{SECTIONS.map((x) => <button key={x} aria-pressed={sectionOf(v) === x}
-          onClick={() => setV(x === "accessories" ? { ...v, category: v.category === "phones" ? "headphones" : v.category } : { ...v, category: "phones", condition: x })}>{x === "new" ? "Yangi telefon" : x === "used" ? "B/u telefon" : "Aksessuar"}</button>)}</div></div>
+        <Photos label="Rasmlar (6 tagacha)" images={images} onChange={setImages} onBusy={setUp} />
+        <Field label="Nomi" value={v.name} maxLength={120} placeholder={v.category === "phones" ? "iPhone 15 128 GB" : "Silikon g'ilof, iPhone 15"} onChange={(name) => setV({ ...v, name })} error={tried && bad.name ? "Nomini yozing" : undefined} />
+        {p && <div className="field"><span>Bo'lim</span><div className="seg">{SECTIONS.map((x) => <button key={x} aria-pressed={sectionOf(v) === x}
+          onClick={() => setV(x === "accessories" ? { ...v, category: v.category === "phones" ? "headphones" : v.category } : { ...v, category: "phones", condition: x })}>{x === "new" ? "Yangi telefon" : x === "used" ? "B/u telefon" : "Aksessuar"}</button>)}</div></div>}
         {v.category === "phones"
           ? <label className="field"><span>Marka</span><select value={v.brand} onChange={(e) => setV({ ...v, brand: e.target.value })}>{BRANDS.map((b) => <option key={b} value={b}>{b === "Other" ? t.Other : b}</option>)}</select></label>
           : <label className="field"><span>Aksessuar turi</span><select value={v.category} onChange={(e) => setV({ ...v, category: e.target.value as Category })}>{CATEGORIES.filter((c) => c !== "phones").map((c) => <option key={c} value={c}>{t[c]}</option>)}</select></label>}

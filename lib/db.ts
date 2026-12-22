@@ -54,6 +54,10 @@ async function init() {
       id serial primary key, imei text not null unique, brand text not null, model text not null, note text not null default '',
       added_at timestamptz not null default now(), sold_at timestamptz, order_id integer references orders(id) on delete set null,
       sale_price double precision, sale_method text)`;
+    await tx`alter table units add column if not exists condition text not null default 'new'`;
+    await tx`alter table units add column if not exists price_cash integer`;
+    await tx`alter table units add column if not exists price_installment integer`;
+    await tx`alter table units add column if not exists product_id integer references products(id) on delete set null`;
     await tx`create table if not exists tac_names (tac text primary key, brand text not null, model text not null)`;
     await tx`create table if not exists panel_auth (role text primary key, hash text not null, salt text not null)`;
     await tx`create table if not exists staff (tg_id bigint primary key, role text not null, name text not null, until timestamptz not null)`;

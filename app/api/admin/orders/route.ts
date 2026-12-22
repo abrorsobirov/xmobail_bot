@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { act, denyClaim, linkFor, payMonth, SELECT_PAYMENTS } from "@/lib/flow";
+import { syncProduct } from "@/lib/stock";
 import { validImei } from "@/lib/shared";
 import { handler, HttpError, need } from "@/lib/http";
 
@@ -21,8 +22,9 @@ export const PATCH = handler(async (req) => {
     need(validImei(imei), "imei");
     const sql = await db();
     const r = await sql`update units set sold_at = o.sold_at, order_id = o.id from orders o
-      where o.id = ${id} and o.sold_at is not null and units.imei = ${imei} and units.sold_at is null returning units.id`;
+      where o.id = ${id} and o.sold_at is not null and units.imei = ${imei} and units.sold_at is null returning units.product_id`;
     if (!r.length) throw new HttpError(404, "not_in_stock");
+    await syncProduct(sql, r[0].product_id);
     return { changed: true };
   }
   need(["approve", "reject", "down", "deliver", "reopen"].includes(action));

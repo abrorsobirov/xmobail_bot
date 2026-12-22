@@ -1,77 +1,31 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
-import { money, validImei, type Report, type Unit } from "@/lib/shared";
-import { api, buzz, send } from "@/lib/client";
-import { dayText, Field, useApp } from "./ui";
+import { useCallback, useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { money, type Report, type Unit } from "@/lib/shared";
+import { api } from "@/lib/client";
+import { dayText, useApp } from "./ui";
+import { AddPhone } from "./AddPhone";
 import { SellForm, UnitText } from "./Sell";
 
-const EMPTY = { imei: "", brand: "", model: "", note: "" };
-
 export function Stock() {
-  const { toast } = useApp();
+  const { settings, toast, reload } = useApp();
   const [list, setList] = useState<Unit[]>();
   const [fail, setFail] = useState(false);
-  const [v, setV] = useState(EMPTY);
-  const [found, setFound] = useState<"" | "busy" | "yes" | "no">("");
-  const [err, setErr] = useState("");
-  const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
   const [sell, setSell] = useState<number | null>(null);
   const [sure, setSure] = useState(0);
-  const current = useRef("");
-  const imeiBox = useRef<HTMLDivElement>(null);
   const load = useCallback(() => { setFail(false); return api<Unit[]>("/api/admin/units").then(setList, () => setFail(true)); }, []);
   useEffect(() => { load(); }, [load]);
 
-  const typeImei = async (raw: string) => {
-    const imei = raw.replace(/\D/g, "").slice(0, 15);
-    current.current = imei; setErr(""); setFound("");
-    setV((x) => ({ ...x, imei, brand: "", model: "" }));
-    if (imei.length < 15) return;
-    if (!validImei(imei)) return setErr("IMEI xato yozilgan. Telefonda *#06# terib, raqamni solishtiring.");
-    setFound("busy");
-    const r = await api<{ brand?: string; model?: string }>(`/api/admin/units?imei=${imei}`).catch(() => ({}) as { brand?: string; model?: string });
-    if (current.current !== imei) return;
-    setFound(r.model ? "yes" : "no");
-    setV((x) => ({ ...x, brand: r.brand ?? "", model: r.model ?? "" }));
-  };
-  const add = async () => {
-    if (!validImei(v.imei)) return setErr("IMEI 15 ta raqamdan iborat. Telefonda *#06# terib ko'ring.");
-    if (!v.brand.trim() || !v.model.trim()) return setErr("Marka va modelni yozing.");
-    setSaving(true); setErr("");
-    try {
-      await send("/api/admin/units", "POST", v);
-      buzz("ok"); toast(`${v.brand} ${v.model} omborga qo'shildi`);
-      current.current = ""; setV(EMPTY); setFound(""); await load();
-      imeiBox.current?.querySelector("input")?.focus();
-    } catch (e) { setErr((e as Error).message === "exists" ? "Bu IMEI avval kiritilgan." : "Saqlanmadi, qayta urining."); }
-    setSaving(false);
-  };
   const drop = async (u: Unit) => {
     if (sure !== u.id) return setSure(u.id);
-    try { await api(`/api/admin/units?id=${u.id}`, { method: "DELETE" }); toast("Ombordan o'chirildi"); await load(); } catch { toast("O'chirilmadi, qayta urining"); }
+    try { await api(`/api/admin/units?id=${u.id}`, { method: "DELETE" }); toast("Ombordan o'chirildi"); await load(); reload().catch(() => {}); } catch { toast("O'chirilmadi, qayta urining"); }
     setSure(0);
   };
   const shown = list?.filter((u) => `${u.brand} ${u.model} ${u.note} ${u.imei}`.toLowerCase().includes(q.trim().toLowerCase()));
 
   return <>
-    <section className="card stack">
-      <h2>Telefon qo'shish</h2>
-      <div ref={imeiBox}><Field label="IMEI raqami" inputMode="numeric" autoComplete="off" placeholder="15 ta raqam" value={v.imei} onChange={typeImei} /></div>
-      {found === "busy" && <p className="row sm mut"><LoaderCircle size={18} className="spin" />Model aniqlanmoqda…</p>}
-      {found === "yes" && <p className="tag done" style={{ whiteSpace: "normal", justifySelf: "start" }}>Aniqlandi: {v.brand} {v.model}</p>}
-      {found === "no" && <p className="note i">Bu model ro'yxatda yo'q. Marka va modelni bir marta yozing, keyingi safar o'zi chiqadi.</p>}
-      {(found === "yes" || found === "no") && <>
-        <div className="two">
-          <Field label="Marka" value={v.brand} placeholder="Samsung" onChange={(brand) => setV({ ...v, brand })} />
-          <Field label="Model" value={v.model} placeholder="Galaxy A55" onChange={(model) => setV({ ...v, model })} />
-        </div>
-        <Field label="Xotira va rangi (ixtiyoriy)" value={v.note} placeholder="256 GB, qora" onChange={(note) => setV({ ...v, note })} />
-      </>}
-      {err && <p className="note" role="alert">{err}</p>}
-      <button className="btn" disabled={saving || found === "busy"} onClick={add}>Omborga qo'shish</button>
-    </section>
+    <AddPhone onAdded={load} />
     {fail ? <button className="btn alt" onClick={load}>Yuklanmadi. Qayta urinish</button> : !list || !shown ? <div className="sk" style={{ height: 160 }} /> : <>
       <div className="card row between"><span className="b">Omborda</span><span className="big">{list.length} ta</span></div>
       {!list.length && <p className="card mut">Ombor bo'sh. Birinchi telefonning IMEI raqamini yuqorida kiriting.</p>}
@@ -79,7 +33,8 @@ export function Stock() {
       {shown.slice(0, 100).map((u) => (
         <article key={u.id} className="card stack">
           <UnitText u={u} />
-          {sell === u.id ? <SellForm unit={u} onDone={() => { setSell(null); load(); }} onCancel={() => setSell(null)} />
+          {u.price_cash && u.price_installment && <p className="sm num">Naqd: {money(u.price_cash, settings.currency)} · Muddatli: {money(u.price_installment, settings.currency)}</p>}
+          {sell === u.id ? <SellForm unit={u} onDone={() => { setSell(null); load(); reload().catch(() => {}); }} onCancel={() => setSell(null)} />
             : <div className="two"><button className="btn s" onClick={() => setSell(u.id)}>Sotish</button>
               <button className="btn s bad" onClick={() => drop(u)}>{sure === u.id ? "Aniqmi? Ha" : "O'chirish"}</button></div>}
         </article>

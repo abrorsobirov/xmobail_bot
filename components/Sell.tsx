@@ -12,13 +12,16 @@ const MONTH_CHOICES = [1, 2, 3, 4, 5, 6, 9, 12];
 export function SellForm({ unit, onDone, onCancel }: { unit: Unit; onDone: (link?: string) => void; onCancel: () => void }) {
   const { settings, toast } = useApp();
   const [kind, setKind] = useState<"sold" | "installment">("sold");
-  const [price, setPrice] = useState(""), [down, setDown] = useState<string | null>(null);
+  const [typed, setPrice] = useState<string | null>(null), [down, setDown] = useState<string | null>(null);
   const [name, setName] = useState(""), [phone, setPhone] = useState(""), [months, setMonths] = useState(3);
   const [payDay, setPayDay] = useState<number>();
   const [method, setMethod] = useState<PayMethod>("cash");
   const [tried, setTried] = useState(false), [busy, setBusy] = useState(false);
   const requestId = useRef(newId());
-  const total = Number(price), inst = kind === "installment";
+  const inst = kind === "installment";
+  // The price given in stock, until staff type another one.
+  const price = typed ?? String((inst ? unit.price_installment : unit.price_cash) ?? "");
+  const total = Number(price);
   // Half up front unless staff type something else.
   const first = down === null ? Math.ceil(total / 2) : Number(down);
   const bad = { price: !total, name: inst && !name.trim(), phone: inst && !validPhone(phone), down: inst && total > 0 && first >= total, day: inst && !payDay };
@@ -95,4 +98,4 @@ export function Sell() {
   </>;
 }
 
-export const UnitText = ({ u }: { u: Unit }) => <div><p className="b">{u.brand} {u.model}</p><p className="mut xs num">{[u.note, `IMEI ${u.imei}`].filter(Boolean).join(" · ")}</p></div>;
+export const UnitText = ({ u }: { u: Unit }) => <div><p className="b">{u.brand} {u.model}</p><p className="mut xs num">{[u.condition === "used" && "B/u", u.note, `IMEI ${u.imei}`].filter(Boolean).join(" · ")}</p></div>;

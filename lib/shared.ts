@@ -64,7 +64,8 @@ export type Product = {
   id: number; category: Category; brand: string; condition: Condition; name: string; description: string;
   price_cash: number; price_installment: number; in_stock: boolean; is_sample: boolean; images: number[];
 };
-export type Unit = { id: number; imei: string; brand: string; model: string; note: string; added_at: string };
+export type Unit = { id: number; imei: string; brand: string; model: string; note: string; added_at: string;
+  condition: Condition; price_cash: number | null; price_installment: number | null };
 export type Report = {
   date: string; stock: { name: string; n: number }[]; sold: { name: string; n: number }[]; orders_new: number; orders_sold: number;
   cash: number; card: number; sbp: number; debt: number; late: number;
