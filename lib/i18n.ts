@@ -1,7 +1,7 @@
 export type Lang = "uz" | "ru";
 const uz = {
   shop: "Do'kon", cart: "Savat", orders: "Buyurtmalar", admin: "Boshqaruv", search: "Telefon yoki aksessuar qidiring",
-  s_new: "Yangi telefonlar", s_used: "B/u telefonlar", s_accessories: "Aksessuarlar", used: "B/u", Other: "Boshqa", emptySection: "Bu bo'limda hozircha mahsulot yo'q", all: "Hammasi", phones: "Telefonlar", headphones: "Quloqchinlar", chargers: "Quvvatlagichlar", powerbanks: "Power bank", cases: "G'iloflar", watches: "Soatlar",
+  s_new: "Yangi telefonlar", s_used: "B/u telefonlar", s_accessories: "Aksessuarlar", used: "B/u", Other: "Boshqa", color: "Rangi", origin: "Ishlab chiqarilgan davlat", emptySection: "Bu bo'limda hozircha mahsulot yo'q", all: "Hammasi", phones: "Telefonlar", headphones: "Quloqchinlar", chargers: "Quvvatlagichlar", powerbanks: "Power bank", cases: "G'iloflar", watches: "Soatlar",
   nothing: "Hech narsa topilmadi", nothingHint: "Boshqa so'z yoki bo'limni sinab ko'ring.", clear: "Filtrni tozalash", noProducts: "Mahsulotlar tez orada qo'shiladi",
   cash: "Naqd", installment: "Muddatli", monthly: "oyiga", x3: "3 oy", outStock: "Sotuvda yo'q", addCart: "Savatga qo'shish", inCart: "Savatga o'tish",
   payCash: "Naqd to'lov", payInst: "3 oyga muddatli", now: "Hozir to'laysiz", month1: "1-oy", month2: "2-oy", month3: "3-oy", payDayAsk: "Har oyning qaysi kuni to'lash sizga qulay?", payDay: "To'lov kuni", payDayEach: "har oyning {n}-sanasi", payDayShort: "Bu sana yo'q oyda to'lov oyning oxirgi kuniga tushadi.", payDayNote: "Sanalar boshlang'ich to'lov shu oyda olinsa, shunday bo'ladi.", total: "Jami", about: "Tavsif",
@@ -31,7 +31,7 @@ const uz = {
 };
 const ru: typeof uz = {
   shop: "Магазин", cart: "Корзина", orders: "Заказы", admin: "Управление", search: "Найти телефон или аксессуар",
-  s_new: "Новые телефоны", s_used: "Б/у телефоны", s_accessories: "Аксессуары", used: "Б/у", Other: "Другие", emptySection: "В этом разделе пока нет товаров", all: "Все", phones: "Телефоны", headphones: "Наушники", chargers: "Зарядки", powerbanks: "Power bank", cases: "Чехлы", watches: "Часы",
+  s_new: "Новые телефоны", s_used: "Б/у телефоны", s_accessories: "Аксессуары", used: "Б/у", Other: "Другие", color: "Цвет", origin: "Страна производства", emptySection: "В этом разделе пока нет товаров", all: "Все", phones: "Телефоны", headphones: "Наушники", chargers: "Зарядки", powerbanks: "Power bank", cases: "Чехлы", watches: "Часы",
   nothing: "Ничего не найдено", nothingHint: "Попробуйте другое слово или раздел.", clear: "Сбросить фильтр", noProducts: "Товары скоро появятся",
   cash: "Наличные", installment: "Рассрочка", monthly: "в месяц", x3: "3 мес.", outStock: "Нет в наличии", addCart: "В корзину", inCart: "Перейти в корзину",
   payCash: "Наличными", payInst: "Рассрочка 3 мес.", now: "Сейчас", month1: "1-й месяц", month2: "2-й месяц", month3: "3-й месяц", payDayAsk: "Какого числа вам удобно платить каждый месяц?", payDay: "День платежа", payDayEach: "{n}-го числа каждого месяца", payDayShort: "Если в месяце нет такого числа, платёж приходится на последний день.", payDayNote: "Даты указаны при первом взносе в этом месяце.", total: "Итого", about: "Описание",

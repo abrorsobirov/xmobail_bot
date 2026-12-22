@@ -1,13 +1,13 @@
 import { db, getSettings } from "./db";
 import { announceClaim, tell } from "./flow";
-import { DAYS_BEFORE, money } from "./shared";
+import { DAYS_BEFORE, itemName, money } from "./shared";
 import { staffIds } from "./staff";
 import { esc, site, tg } from "./telegram";
 
-type Due = { id: number; tg_id: string; name: string; hi: string; items: { name: string; qty: number }[]; lang: "uz" | "ru" | null; phone: string; left: number; first: number; amount: number; dates: string };
+type Due = { id: number; tg_id: string; name: string; hi: string; items: { name: string; color?: string; origin?: string; qty: number }[]; lang: "uz" | "ru" | null; phone: string; left: number; first: number; amount: number; dates: string };
 
 function message(r: Due, sum: string, sbp: boolean) {
-  const what = r.items.map((i) => i.name).join(", ");
+  const what = r.items.map((i) => itemName(i, r.lang ?? "uz")).join(", ");
   if (r.lang === "ru") return [`Здравствуйте, ${r.hi}! Напоминание от магазина xmobail. ${
     r.left > 0 ? `До ежемесячного платежа за ${what} осталось дней: ${r.left}.` : r.left === 0 ? `Сегодня день платежа за ${what}.` : `Платёж за ${what} просрочен, дней: ${-r.left}.`
   } Сумма: ${sum}. Дата платежа: ${r.dates}.`, sbp ? "Оплатить по СБП" : "Мои платежи"];

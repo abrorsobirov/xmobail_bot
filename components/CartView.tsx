@@ -1,7 +1,7 @@
 "use client";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
-import { money } from "@/lib/shared";
-import { Empty, PaySeg, Pic, PlanCard, priceOf, useApp } from "./ui";
+import { money, originName } from "@/lib/shared";
+import { ColorTag, Empty, PaySeg, Pic, PlanCard, priceOf, useApp } from "./ui";
 
 export function useLines() {
   const { products, cart, pay } = useApp();
@@ -10,7 +10,7 @@ export function useLines() {
 }
 
 export function CartView({ onShop, onCheckout }: { onShop: () => void; onCheckout: () => void }) {
-  const { t, settings, setQty, pay } = useApp();
+  const { t, lang, settings, setQty, pay } = useApp();
   const { lines, total } = useLines();
   if (!lines.length) return <Empty icon={<ShoppingBag size={44} />} title={t.emptyCart} hint={t.emptyCartHint} action={t.toShop} onAction={onShop} />;
   return (
@@ -20,7 +20,7 @@ export function CartView({ onShop, onCheckout }: { onShop: () => void; onCheckou
         <div key={p.id} className="card item">
           <Pic p={p} />
           <div style={{ flex: 1, minWidth: 0 }} className="stack">
-            <span className="sm">{p.name}</span>
+            <span className="sm">{p.name}{p.color && <><br /><ColorTag c={p.color} lang={lang} /></>}{p.origin && <><br /><span className="mut xs">{originName(p.origin, lang)}</span></>}</span>
             <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
               <span className="b num">{money(price * qty, settings.currency)}</span>
               <div className="qty">

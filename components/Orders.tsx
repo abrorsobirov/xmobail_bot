@@ -12,7 +12,7 @@ export const when = (s: string) => {
 };
 
 export function Orders({ onShop, payId }: { onShop: () => void; payId?: number }) {
-  const { t, settings } = useApp();
+  const { t, lang, settings } = useApp();
   const [list, setList] = useState<Order[]>();
   const [fail, setFail] = useState(false);
   // The bot's reminder opens the app straight on the payment it is about.
@@ -35,7 +35,7 @@ export function Orders({ onShop, payId }: { onShop: () => void; payId?: number }
       {list.map((o) => { const next = o.status === "active" ? o.payments.find((p) => !p.paid_at) : undefined; return (
         <article key={o.id} id={`o${o.id}`} className="card stack" style={{ gap: 8 }}>
           <div className="row between"><h2 className="num">№{o.id}</h2><span className={`tag ${o.status}`}>{o.status === "done" && o.pay_type === "installment" ? t.paid : t[`st_${o.status}`]}</span></div>
-          <p className="sm">{itemsText(o.items)}</p>
+          <p className="sm">{itemsText(o.items, lang)}</p>
           <div className="row between"><span className="mut xs num">{when(o.created_at)}</span>
             <span className="b num">{money(o.total, settings.currency)}</span></div>
           {!!o.payments.length && <div className="lines sm">{o.payments.map((p) => (

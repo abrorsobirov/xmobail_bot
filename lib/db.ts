@@ -35,6 +35,8 @@ async function init() {
       created_at timestamptz not null default now())`;
     await tx`alter table products add column if not exists brand text not null default ''`;
     await tx`alter table products add column if not exists condition text not null default 'new'`;
+    await tx`alter table products add column if not exists color text not null default ''`;
+    await tx`alter table products add column if not exists origin text not null default ''`;
     await tx`create table if not exists images (id serial primary key, mime text not null, data bytea not null)`;
     await tx`create table if not exists orders (
       id serial primary key, request_id text not null unique, tg_id bigint not null, tg_name text not null default '',
@@ -55,6 +57,8 @@ async function init() {
       added_at timestamptz not null default now(), sold_at timestamptz, order_id integer references orders(id) on delete set null,
       sale_price double precision, sale_method text)`;
     await tx`alter table units add column if not exists condition text not null default 'new'`;
+    await tx`alter table units add column if not exists color text not null default ''`;
+    await tx`alter table units add column if not exists origin text not null default ''`;
     await tx`alter table units add column if not exists price_cash integer`;
     await tx`alter table units add column if not exists price_installment integer`;
     await tx`alter table units add column if not exists product_id integer references products(id) on delete set null`;
@@ -98,6 +102,6 @@ export async function getSettings(): Promise<Settings> {
 
 export async function getProducts(): Promise<Product[]> {
   const sql = await db();
-  return (await sql`select id, category, brand, condition, name, description, price_cash, price_installment, in_stock, is_sample, images
+  return (await sql`select id, category, brand, condition, color, origin, name, description, price_cash, price_installment, in_stock, is_sample, images
     from products order by in_stock desc, (category = 'phones') desc, id desc`) as unknown as Product[];
 }

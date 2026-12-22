@@ -1,12 +1,12 @@
 "use client";
 import { useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
-import { validImei, type Condition } from "@/lib/shared";
+import { validImei, type Color, type Condition, type Origin } from "@/lib/shared";
 import { api, buzz, send } from "@/lib/client";
-import { Field, useApp } from "./ui";
+import { ColorPicker, Field, OriginPicker, useApp } from "./ui";
 import { Photos } from "./Photos";
 
-const EMPTY = { imei: "", brand: "", model: "", note: "", condition: "" as Condition | "", cash: "", inst: "", description: "" };
+const EMPTY = { imei: "", brand: "", model: "", note: "", color: "" as Color | "", origin: null as Origin | "" | null, condition: "" as Condition | "", cash: "", inst: "", description: "" };
 const digits = (s: string) => s.replace(/\D/g, "").slice(0, 9);
 
 /** Adds one phone by its IMEI: to the stock and, with its price and pictures, to the shop at the same time. */
@@ -37,11 +37,13 @@ export function AddPhone({ onAdded }: { onAdded?: () => void }) {
   const add = async () => {
     if (!validImei(v.imei)) return setErr("IMEI 15 ta raqamdan iborat. Telefonda *#06# terib ko'ring.");
     if (!v.brand.trim() || !v.model.trim()) return setErr("Marka va modelni yozing.");
+    if (!v.color) return setErr("Telefon rangini tanlang.");
+    if (v.origin === null) return setErr("Telefon qayerda ishlab chiqarilganini tanlang.");
     if (!v.condition) return setErr("Telefon yangimi yoki b/u, tanlang.");
     if (!Number(v.cash) || !Number(v.inst)) return setErr("Naqd va muddatli narxini yozing.");
     setSaving(true); setErr("");
     try {
-      await send("/api/admin/units", "POST", { imei: v.imei, brand: v.brand, model: v.model, note: v.note, condition: v.condition, price_cash: Number(v.cash), price_installment: Number(v.inst), description: v.description, images });
+      await send("/api/admin/units", "POST", { imei: v.imei, brand: v.brand, model: v.model, note: v.note, color: v.color, origin: v.origin, condition: v.condition, price_cash: Number(v.cash), price_installment: Number(v.inst), description: v.condition === "used" ? v.description : "", images });
       buzz("ok"); toast(`${v.brand} ${v.model} omborga qo'shildi va sotuvga chiqdi`);
       current.current = ""; setV(EMPTY); setImages([]); setFound(""); reload().catch(() => {}); onAdded?.();
       imeiBox.current?.querySelector("input")?.focus();
@@ -61,7 +63,9 @@ export function AddPhone({ onAdded }: { onAdded?: () => void }) {
           <Field label="Marka" value={v.brand} placeholder="Samsung" onChange={(brand) => edit({ brand })} />
           <Field label="Model" value={v.model} placeholder="Galaxy A55" onChange={(model) => edit({ model })} />
         </div>
-        <Field label="Xotira va rangi (ixtiyoriy)" value={v.note} placeholder="256 GB, qora" onChange={(note) => edit({ note })} />
+        <Field label="Xotirasi (ixtiyoriy)" value={v.note} placeholder="256 GB" onChange={(note) => edit({ note })} />
+        <ColorPicker label="Telefon rangi" value={v.color} onChange={(color) => edit({ color })} />
+        <OriginPicker key={v.imei} label="Qayerda ishlab chiqarilgan? (qutisida yozilgan)" brand={v.brand} value={v.origin} onChange={(origin) => edit({ origin })} />
         <div className="field"><span>Telefon yangimi yoki b/u?</span><div className="seg">{(["new", "used"] as const).map((c) =>
           <button key={c} aria-pressed={v.condition === c} onClick={() => edit({ condition: c })}>{c === "new" ? "Yangi" : "B/u"}</button>)}</div></div>
         <div className="two">
@@ -69,7 +73,7 @@ export function AddPhone({ onAdded }: { onAdded?: () => void }) {
           <Field label={`Muddatli, ${settings.currency}`} inputMode="numeric" value={v.inst} onChange={(s) => edit({ inst: digits(s) })} />
         </div>
         <Photos label="Telefon rasmini qo'ying (6 tagacha)" images={images} onChange={setImages} onBusy={setUp} />
-        <Field label="Tavsif (ixtiyoriy)" area value={v.description} onChange={(description) => edit({ description })} />
+        {v.condition === "used" && <Field label="Tavsif (ixtiyoriy)" area value={v.description} placeholder="Batareyasi 87%, ekranida mayda chiziq bor" onChange={(description) => edit({ description })} />}
         <p className="mut sm">Saqlasangiz, telefon omborga yoziladi va do'konda shu narxda sotuvga chiqadi.</p>
       </>}
       {err && <p className="note" role="alert">{err}</p>}

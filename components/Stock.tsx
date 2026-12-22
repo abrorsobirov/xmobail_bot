@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { money, type Report, type Unit } from "@/lib/shared";
+import { colorName, money, originName, type Report, type Unit } from "@/lib/shared";
 import { api } from "@/lib/client";
 import { dayText, useApp } from "./ui";
 import { AddPhone } from "./AddPhone";
@@ -22,7 +22,7 @@ export function Stock() {
     try { await api(`/api/admin/units?id=${u.id}`, { method: "DELETE" }); toast("Ombordan o'chirildi"); await load(); reload().catch(() => {}); } catch { toast("O'chirilmadi, qayta urining"); }
     setSure(0);
   };
-  const shown = list?.filter((u) => `${u.brand} ${u.model} ${u.note} ${u.imei}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = list?.filter((u) => `${u.brand} ${u.model} ${colorName(u.color)} ${originName(u.origin)} ${u.note} ${u.imei}`.toLowerCase().includes(q.trim().toLowerCase()));
 
   return <>
     <AddPhone onAdded={load} />

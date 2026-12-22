@@ -6,6 +6,30 @@ export type Section = (typeof SECTIONS)[number];
 export type Condition = "new" | "used";
 export const OTHER = "Other";
 export const BRANDS = ["Samsung", "Apple", "Xiaomi", "Honor", "Huawei", "Realme", "Tecno", "Infinix", OTHER] as const;
+/** Phone colours: swatch, then the name in Uzbek and Russian. */
+export const COLORS = {
+  black: ["#1b1c1f", "Qora", "Чёрный"], white: ["#f7f7f5", "Oq", "Белый"], grey: ["#7d8086", "Kulrang", "Серый"], silver: ["#cfd2d6", "Kumush", "Серебристый"],
+  titanium: ["#a69c90", "Titan", "Титановый"], gold: ["#dcc08c", "Tilla", "Золотой"], beige: ["#e6d9c3", "Bej", "Бежевый"], brown: ["#6e4b35", "Jigarrang", "Коричневый"],
+  blue: ["#2c62c4", "Ko'k", "Синий"], skyblue: ["#9cc9ea", "Havorang", "Голубой"], green: ["#3f8a5c", "Yashil", "Зелёный"], yellow: ["#f2d24b", "Sariq", "Жёлтый"],
+  orange: ["#ee7a32", "To'q sariq", "Оранжевый"], red: ["#c92b35", "Qizil", "Красный"], pink: ["#f0a9bb", "Pushti", "Розовый"], purple: ["#8d72c2", "Binafsha", "Фиолетовый"],
+} as const;
+export type Color = keyof typeof COLORS;
+export const isColor = (c: unknown): c is Color => typeof c === "string" && Object.hasOwn(COLORS, c);
+export const colorName = (c: unknown, lang: "uz" | "ru" = "uz") => (isColor(c) ? COLORS[c][lang === "ru" ? 2 : 1] : "");
+/** Countries where phones are made, in Uzbek and Russian. */
+export const ORIGINS = {
+  vn: ["Vyetnam", "Вьетнам"], cn: ["Xitoy", "Китай"], in: ["Hindiston", "Индия"], kr: ["Janubiy Koreya", "Южная Корея"], id: ["Indoneziya", "Индонезия"],
+  br: ["Braziliya", "Бразилия"], tr: ["Turkiya", "Турция"], eg: ["Misr", "Египет"], pk: ["Pokiston", "Пакистан"], bd: ["Bangladesh", "Бангладеш"],
+} as const;
+export type Origin = keyof typeof ORIGINS;
+export const isOrigin = (o: unknown): o is Origin => typeof o === "string" && Object.hasOwn(ORIGINS, o);
+export const originName = (o: unknown, lang: "uz" | "ru" = "uz") => (isOrigin(o) ? ORIGINS[o][lang === "ru" ? 1 : 0] : "");
+/** Where a brand makes its phones, most likely first (checked December 2026). Samsung left China in 2019, so that one is for older used phones. */
+export const originsOf = (brand: string): Origin[] => ({
+  samsung: ["vn", "in", "kr", "id", "br", "cn"], apple: ["cn", "in", "br"], xiaomi: ["cn", "in", "id", "vn"], realme: ["cn", "in", "id"],
+} as Record<string, Origin[]>)[brand.trim().toLowerCase()] ?? ["cn", "in", "vn"];
+/** An order line as people read it: the name and, for a phone, its colour and country. */
+export const itemName = (i: { name: string; color?: string; origin?: string }, lang: "uz" | "ru" = "uz") => [i.name, colorName(i.color, lang).toLowerCase(), originName(i.origin, lang)].filter(Boolean).join(", ");
 export const sectionOf = (p: { category: string; condition: Condition }): Section => (p.category === "phones" ? p.condition : "accessories");
 
 export const STATUSES = ["new", "confirmed", "active", "done", "cancelled"] as const;
@@ -61,10 +85,10 @@ export type Payment = { n: number; due: string; amount: number; paid_at: string 
 export type Action = "approve" | "reject" | "down" | "deliver" | "reopen";
 
 export type Product = {
-  id: number; category: Category; brand: string; condition: Condition; name: string; description: string;
+  id: number; category: Category; brand: string; condition: Condition; color: Color | ""; origin: Origin | ""; name: string; description: string;
   price_cash: number; price_installment: number; in_stock: boolean; is_sample: boolean; images: number[];
 };
-export type Unit = { id: number; imei: string; brand: string; model: string; note: string; added_at: string;
+export type Unit = { id: number; imei: string; brand: string; model: string; note: string; color: Color | ""; origin: Origin | ""; added_at: string;
   condition: Condition; price_cash: number | null; price_installment: number | null };
 export type Report = {
   date: string; stock: { name: string; n: number }[]; sold: { name: string; n: number }[]; orders_new: number; orders_sold: number;
@@ -81,7 +105,7 @@ export function validImei(s: string) {
 export type Settings = { currency: string; phone: string; pickup_address: string; delivery: boolean;
   /** Where customers send monthly payments. Blank in what the shop screen gets; `sbp` says whether it is set up. */
   sbp_phone: string; sbp_bank: string; sbp_name: string; sbp?: boolean };
-export type OrderItem = { id: number; name: string; price: number; qty: number };
+export type OrderItem = { id: number; name: string; color?: Color | ""; origin?: Origin | ""; price: number; qty: number };
 export type Order = {
   id: number; pay_type: PayType; items: OrderItem[]; total: number; details: Record<string, string>;
   status: Status; created_at: string; tg_name?: string; tg_username?: string; payments: Payment[]; imeis?: string[]; link?: string | null;

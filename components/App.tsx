@@ -95,7 +95,7 @@ export default function App() {
   return (
     <AppCtx.Provider value={ctx}>
       <main className={`app${deep ? " deep" : ""}`}>
-        {product ? <ProductView p={product} onBack={closeProduct} onCart={() => go("cart")} />
+        {product ? <ProductView p={product} onOpen={setOpen} onBack={closeProduct} onCart={() => go("cart")} />
           : checkout ? <Checkout onBack={closeCheckout} onOrders={() => go("orders")} />
           : tab === "shop" ? <Shop onOpen={(id) => { buzz(); scroll.current = window.scrollY; setOpen(id); }}
               onLang={() => { const l = lang === "uz" ? "ru" : "uz"; setLang(l); store.set("lang", l); }} />

@@ -1,5 +1,5 @@
 import { db, getSettings } from "./db";
-import { money, todayMoscow, type Report } from "./shared";
+import { itemName, money, todayMoscow, type Report } from "./shared";
 import { esc } from "./telegram";
 
 const TZ = "Europe/Moscow";
@@ -8,8 +8,8 @@ export async function report(date: string): Promise<Report> {
   const sql = await db();
   const on = (col: string) => sql`(${sql(col)} at time zone ${TZ})::date = ${date}::date`;
   const [stock, sold, [orders], money_in, [debt]] = [
-    await sql`select brand, model, count(*)::int as n from units where sold_at is null group by 1, 2 order by n desc, 1, 2`,
-    await sql`select brand, model, count(*)::int as n from units where ${on("sold_at")} group by 1, 2 order by n desc, 1, 2`,
+    await sql`select brand, model, color, count(*)::int as n from units where sold_at is null group by 1, 2, 3 order by n desc, 1, 2, 3`,
+    await sql`select brand, model, color, count(*)::int as n from units where ${on("sold_at")} group by 1, 2, 3 order by n desc, 1, 2, 3`,
     await sql`select count(*) filter (where ${on("created_at")})::int as created, count(*) filter (where ${on("sold_at")})::int as sold from orders where details->>'source' is distinct from 'shop'`,
     await sql`select method, sum(amount)::float as sum from (
         select method, amount from payments where ${on("paid_at")}
@@ -19,7 +19,7 @@ export async function report(date: string): Promise<Report> {
       from payments p join orders o on o.id = p.order_id where p.paid_at is null and o.status = 'active'`,
   ];
   const got = (m: string) => (money_in.find((r) => r.method === m)?.sum as number) ?? 0;
-  const list = (rows: readonly any[]) => rows.map((r) => ({ name: `${r.brand} ${r.model}`, n: r.n as number }));
+  const list = (rows: readonly any[]) => rows.map((r) => ({ name: itemName({ name: `${r.brand} ${r.model}`, color: r.color }), n: r.n as number }));
   return { date, stock: list(stock), sold: list(sold), orders_new: orders.created, orders_sold: orders.sold, cash: got("cash"), card: got("card"), sbp: got("sbp"), debt: debt.total, late: debt.late };
 }
 

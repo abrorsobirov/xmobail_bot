@@ -1,8 +1,8 @@
 "use client";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
-import type { Category, OrderItem, PayType, Product, Settings } from "@/lib/shared";
-import { dueDates, money, plan, todayMoscow } from "@/lib/shared";
+import type { Category, Color, Origin, OrderItem, PayType, Product, Settings } from "@/lib/shared";
+import { colorName, COLORS, dueDates, isColor, itemName, ORIGINS, originName, originsOf, money, plan, todayMoscow } from "@/lib/shared";
 import type { Lang, T } from "@/lib/i18n";
 import { buzz, wa } from "@/lib/client";
 
@@ -15,7 +15,33 @@ export type Ctx = {
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx);
 export const useApp = () => useContext(AppCtx);
 export const priceOf = (p: Product, pay: PayType) => (pay === "cash" ? p.price_cash : p.price_installment);
-export const itemsText = (items: OrderItem[]) => items.map((i) => (i.qty > 1 ? `${i.name} × ${i.qty}` : i.name)).join(", ");
+export const itemsText = (items: OrderItem[], lang: Lang = "uz") => items.map((i) => itemName(i, lang) + (i.qty > 1 ? ` × ${i.qty}` : "")).join("; ");
+
+/** A phone's colour as a swatch with its name; nothing when the colour is not known. */
+export function ColorTag({ c, lang = "uz" }: { c?: string; lang?: Lang }) {
+  return isColor(c) ? <span className="col"><i style={{ background: COLORS[c][0] }} />{colorName(c, lang)}</span> : null;
+}
+
+export function ColorPicker({ label, value, onChange }: { label: string; value: string; onChange: (c: Color) => void }) {
+  return (
+    <div className="field"><span>{label}</span><div className="cols">{(Object.keys(COLORS) as Color[]).map((c) =>
+      <button key={c} aria-pressed={value === c} onClick={() => { buzz(); onChange(c); }}><ColorTag c={c} /></button>)}</div></div>
+  );
+}
+
+/** The brand's usual countries first; the rest open on request. `null` means nothing is chosen yet, "" that it is not known. */
+export function OriginPicker({ label, brand, value, onChange }: { label: string; brand: string; value: Origin | "" | null; onChange: (o: Origin | "") => void }) {
+  const [all, setAll] = useState(false);
+  const usual = originsOf(brand);
+  const list = all ? [...usual, ...(Object.keys(ORIGINS) as Origin[]).filter((o) => !usual.includes(o))] : value && !usual.includes(value) ? [...usual, value] : usual;
+  return (
+    <div className="field"><span>{label}</span><div className="cols">
+      {list.map((o) => <button key={o} aria-pressed={value === o} onClick={() => { buzz(); onChange(o); }}><span className="col">{originName(o)}</span></button>)}
+      <button aria-pressed={value === ""} onClick={() => { buzz(); onChange(""); }}><span className="col">Bilmayman</span></button>
+      {!all && <button onClick={() => { buzz(); setAll(true); }}><span className="col">Boshqa davlat…</span></button>}
+    </div></div>
+  );
+}
 
 export function useCopy() {
   const { toast, t } = useApp();

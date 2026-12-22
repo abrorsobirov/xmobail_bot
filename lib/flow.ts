@@ -1,7 +1,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import { db, getSettings } from "./db";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { BOT, dueDates, METHOD, money, plan, todayMoscow, type Action, type PayMethod, type PayType, type Status } from "./shared";
+import { BOT, dueDates, itemName, METHOD, money, plan, todayMoscow, type Action, type PayMethod, type PayType, type Status } from "./shared";
 import { staffIds } from "./staff";
 import { esc, tg } from "./telegram";
 
@@ -101,7 +101,7 @@ export async function announceDebt(id: number) {
   const down = rows.find((r) => r.n === 0), monthly = rows.filter((r) => r.n > 0);
   const list = monthly.map((r) => `${r.n}) ${day(r.due)}: ${m(r.amount)}`).join("\n");
   const d = o.details, who = esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "));
-  const text = `📒 <b>${who}</b> nomiga №${id} bo'yicha ${monthly.length} oyga qarz yozildi${d.source === "shop" ? " (do'kondan)" : ""}.\n${esc(o.items.map((i: { name: string }) => i.name).join(", "))}\nOlindi: ${down ? `${m(down.amount)} (${METHOD[down.method as PayMethod]})` : m(0)}\nQoldi: ${m(monthly.reduce((s, r) => s + r.amount, 0))}\n\n${list}`;
+  const text = `📒 <b>${who}</b> nomiga №${id} bo'yicha ${monthly.length} oyga qarz yozildi${d.source === "shop" ? " (do'kondan)" : ""}.\n${esc(o.items.map((i: { name: string; color?: string; origin?: string }) => itemName(i)).join(", "))}\nOlindi: ${down ? `${m(down.amount)} (${METHOD[down.method as PayMethod]})` : m(0)}\nQoldi: ${m(monthly.reduce((s, r) => s + r.amount, 0))}\n\n${list}`;
   const [notified] = await Promise.all([
     tell(o.tg_id, `✅ №${id}: boshlang'ich to'lov olindi. To'lov jadvali:\n\n✅ №${id}: первый взнос получен. График платежей:\n\n${list}`),
     ...(await staffIds()).map((chat_id) => tg("sendMessage", { chat_id, text, parse_mode: "HTML" }).catch((e) => console.error((e as Error).message))),

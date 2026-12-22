@@ -1,9 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
-import { dueDates, money, split, todayMoscow, validPhone, type PayMethod, type Unit } from "@/lib/shared";
+import { dueDates, money, originName, split, todayMoscow, validPhone, type PayMethod, type Unit } from "@/lib/shared";
 import { api, buzz, newId, send } from "@/lib/client";
 import { LinkBox } from "./LinkBox";
-import { DayPicker, dayText, Field, useApp } from "./ui";
+import { ColorTag, DayPicker, dayText, Field, useApp } from "./ui";
 
 const digits = (s: string) => s.replace(/\D/g, "").slice(0, 9);
 const MONTH_CHOICES = [1, 2, 3, 4, 5, 6, 9, 12];
@@ -98,4 +98,4 @@ export function Sell() {
   </>;
 }
 
-export const UnitText = ({ u }: { u: Unit }) => <div><p className="b">{u.brand} {u.model}</p><p className="mut xs num">{[u.condition === "used" && "B/u", u.note, `IMEI ${u.imei}`].filter(Boolean).join(" · ")}</p></div>;
+export const UnitText = ({ u }: { u: Unit }) => <div><p className="b">{u.brand} {u.model}</p><ColorTag c={u.color} /><p className="mut xs num">{[u.condition === "used" && "B/u", originName(u.origin), u.note, `IMEI ${u.imei}`].filter(Boolean).join(" · ")}</p></div>;
