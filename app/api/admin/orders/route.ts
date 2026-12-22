@@ -15,8 +15,8 @@ export const GET = handler(async () => {
 export const PATCH = handler(async (req) => {
   const { id, action, method = "cash", n, imei } = await req.json();
   need(Number.isInteger(id) && ["cash", "card", "sbp"].includes(method));
-  if (action === "month") { need(Number.isInteger(n) && n > 0); return payMonth(id, n, method); }
-  if (action === "nopay") { need(Number.isInteger(n) && n > 0); return denyClaim(id, n); }
+  if (action === "month") { need(Number.isInteger(n) && n >= 0); return payMonth(id, n, method); }
+  if (action === "nopay") { need(Number.isInteger(n) && n >= 0); return denyClaim(id, n); }
   if (action === "imei") {
     // Ties a phone from stock to an order that was handed over, so it leaves the stock count.
     need(validImei(imei), "imei");

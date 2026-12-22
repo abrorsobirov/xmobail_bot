@@ -60,6 +60,7 @@ export async function remind(today: string) {
   // Reported payments nobody has answered since yesterday are shown to staff again.
   const waiting = await sql`select p.order_id, p.n from payments p join orders o on o.id = p.order_id
     where o.status = 'active' and p.paid_at is null and p.claimed_at < now() - interval '20 hours' order by p.claimed_at limit 20`;
+  waiting.push(...await sql`select id as order_id, 0 as n from orders where status = 'confirmed' and down_claimed_at < now() - interval '20 hours' order by down_claimed_at limit 20`);
   for (const w of waiting) await announceClaim(w.order_id, w.n);
   return { due: due.length, sent, missed: missed.length, waiting: waiting.length };
 }

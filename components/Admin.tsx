@@ -126,7 +126,7 @@ function ImeiBox({ o, onDone }: { o: Order; onDone: () => void }) {
 
 type Act = { action: string; method?: PayMethod; label: string; tone?: "bad" | "alt"; ask?: boolean };
 const NEXT = (o: Order): Act[] => o.status === "new" ? [{ action: "approve", label: "Rozilik" }, { action: "reject", label: "Rad etish", tone: "bad", ask: true }]
-  : o.status === "confirmed" && o.pay_type === "installment" ? [{ action: "down", method: "cash", label: "50% naqd olindi" }, { action: "down", method: "card", label: "50% karta orqali" }, { action: "reject", label: "Bekor qilish", tone: "bad", ask: true }]
+  : o.status === "confirmed" && o.pay_type === "installment" ? [{ action: "down", method: "cash", label: "50% naqd olindi" }, { action: "down", method: "card", label: "50% karta orqali" }, ...(o.down_claimed ? [] : [{ action: "down", method: "sbp" as const, label: "50% SBP orqali" }]), { action: "reject", label: "Bekor qilish", tone: "bad", ask: true }]
   : o.status === "confirmed" ? [{ action: "deliver", label: "Topshirildi" }, { action: "reject", label: "Bekor qilish", tone: "bad", ask: true }]
   : o.status === "cancelled" ? [{ action: "reopen", label: "Qayta ochish", tone: "alt" }] : [];
 const AMINA: Record<string, string> = { match: "Ism mos", differ: "Ism mos kelmadi", unread: "O'qib bo'lmadi" };
@@ -223,6 +223,11 @@ function AdminOrders({ debts = false }: { debts?: boolean }) {
             <div><span>Vaqti</span><span>{when(o.created_at)}</span></div>
           </div>
           {(o.status === "active" || o.status === "done") && <ImeiBox key={o.imeis?.length} o={o} onDone={load} />}
+          {o.down_claimed && <div className="note i stack">
+            <span>Mijoz SBP orqali {m(plan(o.total).down)} to'ladim dedi, cheki botga keldi. Bank ilovasini tekshiring.</span>
+            <div className="two"><button className="btn s" disabled={busy === o.id} onClick={() => run(o, { action: "month", n: 0, method: "sbp" }, "")}>Pul keldi</button>
+              <button className="btn s bad" disabled={busy === o.id} onClick={() => run(o, { action: "nopay", n: 0 }, "")}>Pul kelmadi</button></div></div>}
+          {o.status === "confirmed" && o.pay_type === "installment" && !settings.sbp && <p className="note">Mijozga SBP tugmasi chiqmayapti: Sozlamalar bo'limida SBP raqami yozilmagan. Uni admin yozadi.</p>}
           {!!NEXT(o).length && <div className="two">{NEXT(o).map((x) => {
             const key = x.ask ? `${o.id}:${x.action}` : "";
             return <button key={x.label} className={`btn s ${x.tone ?? ""}`} disabled={busy === o.id} onClick={() => run(o, { action: x.action, method: x.method }, key)}>{key && sure === key ? "Aniqmi? Ha" : x.label}</button>;

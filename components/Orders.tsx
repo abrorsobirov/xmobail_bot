@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Package, WifiOff } from "lucide-react";
-import { money, type Order } from "@/lib/shared";
+import { money, plan, type Order } from "@/lib/shared";
 import { api, buzz } from "@/lib/client";
 import { PayBox } from "./PayBox";
 import { dayText, Empty, itemsText, useApp } from "./ui";
@@ -32,7 +32,8 @@ export function Orders({ onShop, payId }: { onShop: () => void; payId?: number }
   if (!list.length) return <Empty icon={<Package size={44} />} title={t.emptyOrders} hint={t.emptyOrdersHint} action={t.toShop} onAction={onShop} />;
   return (
     <div className="stack"><h1>{t.orders}</h1>
-      {list.map((o) => { const next = o.status === "active" ? o.payments.find((p) => !p.paid_at) : undefined; return (
+      {list.map((o) => { const first = o.status === "confirmed" && o.pay_type === "installment";
+        const next = first ? { amount: plan(o.total).down, claimed: !!o.down_claimed } : o.status === "active" ? o.payments.find((p) => !p.paid_at) : undefined; return (
         <article key={o.id} id={`o${o.id}`} className="card stack" style={{ gap: 8 }}>
           <div className="row between"><h2 className="num">№{o.id}</h2><span className={`tag ${o.status}`}>{o.status === "done" && o.pay_type === "installment" ? t.paid : t[`st_${o.status}`]}</span></div>
           <p className="sm">{itemsText(o.items, lang)}</p>
@@ -43,6 +44,7 @@ export function Orders({ onShop, payId }: { onShop: () => void; payId?: number }
               <span style={{ color: p.paid_at ? "var(--ok)" : undefined }}>{money(p.amount, settings.currency)}{p.paid_at && ` · ${t.paid}`}</span></div>
           ))}</div>}
           <span className="mut xs">{o.pay_type === "cash" ? t.payCash : t.installment}</span>
+          {first && !next?.claimed && <p className="note i">{t.payFirst}: <b className="num">{money(plan(o.total).down, settings.currency)}</b>. {t.payFirstHow}</p>}
           {next?.claimed ? <p className="note i">{money(next.amount, settings.currency)}: {t.sbpWait}</p>
             : next && settings.sbp && (paying === o.id
               ? <><h2>{t.sbpTitle}</h2><PayBox id={o.id} onPaid={() => { setPaying(undefined); load(); }} /></>

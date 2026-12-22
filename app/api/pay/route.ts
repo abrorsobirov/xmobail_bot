@@ -1,11 +1,14 @@
 import { db, getSettings } from "@/lib/db";
 import { announceClaim } from "@/lib/flow";
 import { handler, HttpError, need } from "@/lib/http";
+import { plan, todayMoscow } from "@/lib/shared";
 
-/** The earliest unpaid month of the customer's own order. */
+/** What the customer has to pay next on their own order: the 50% once it is approved (payment 0), then the earliest unpaid month. */
 async function nextOf(user: number, id: number) {
   need(Number.isInteger(id) && id > 0 && id < 2 ** 31);
   const sql = await db();
+  const [o] = await sql`select total, down_claimed_at is not null as claimed from orders where id = ${id} and tg_id = ${user} and status = 'confirmed' and pay_type = 'installment'`;
+  if (o) return { n: 0, due: todayMoscow(), amount: plan(o.total).down, claimed: o.claimed as boolean };
   const [p] = await sql`select p.n, p.due::text, p.amount, p.claimed_at is not null as claimed from payments p join orders o on o.id = p.order_id
     where o.id = ${id} and o.tg_id = ${user} and o.status = 'active' and p.paid_at is null order by p.n limit 1`;
   if (!p) throw new HttpError(404, "nothing_due");
@@ -30,7 +33,8 @@ export const POST = handler(async (req, { user }) => {
   need(p.n === n, "nothing_due");
   need((await getSettings()).sbp_phone, "no_sbp");
   const sql = await db();
-  const r = await sql`update payments set claimed_at = now() where order_id = ${id} and n = ${n} and paid_at is null and claimed_at is null returning n`;
+  const r = n === 0 ? await sql`update orders set down_claimed_at = now() where id = ${id} and status = 'confirmed' and down_claimed_at is null returning id`
+    : await sql`update payments set claimed_at = now() where order_id = ${id} and n = ${n} and paid_at is null and claimed_at is null returning n`;
   if (r.length) await announceClaim(id, n, receipt as File);
   return { ok: true };
 });

@@ -3,16 +3,17 @@ import { db, getSettings } from "./db";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { BOT, dueDates, itemName, METHOD, money, plan, todayMoscow, type Action, type PayMethod, type PayType, type Status } from "./shared";
 import { staffIds } from "./staff";
-import { esc, tg } from "./telegram";
+import { esc, site, tg } from "./telegram";
 
 export const SELECT_PAYMENTS = (sql: Sql) => sql`coalesce((select json_agg(json_build_object('n', p.n, 'due', p.due, 'amount', p.amount,
-  'paid_at', p.paid_at, 'method', p.method, 'claimed', p.claimed_at is not null and p.paid_at is null) order by p.n) from payments p where p.order_id = orders.id), '[]'::json) as payments`;
+  'paid_at', p.paid_at, 'method', p.method, 'claimed', p.claimed_at is not null and p.paid_at is null) order by p.n) from payments p where p.order_id = orders.id), '[]'::json) as payments,
+  orders.status = 'confirmed' and orders.down_claimed_at is not null as down_claimed`;
 
 const btn = (text: string, callback_data: string) => ({ text, callback_data });
 /** Buttons under the staff message for whatever can happen next. */
 export function buttons(id: number, status: Status, pay: PayType) {
   const rows = status === "new" ? [[btn("✅ Rozilik", `approve:${id}`), btn("❌ Rad etish", `reject:${id}`)]]
-    : status === "confirmed" && pay === "installment" ? [[btn("💵 50% naqd olindi", `down:${id}:cash`), btn("💳 50% karta orqali olindi", `down:${id}:card`)], [btn("❌ Bekor qilish", `reject:${id}`)]]
+    : status === "confirmed" && pay === "installment" ? [[btn("💵 50% naqd olindi", `down:${id}:cash`), btn("💳 50% karta orqali olindi", `down:${id}:card`)], [btn("📲 50% SBP orqali olindi", `down:${id}:sbp`)], [btn("❌ Bekor qilish", `reject:${id}`)]]
     : status === "confirmed" ? [[btn("📦 Topshirildi", `deliver:${id}`), btn("❌ Bekor qilish", `reject:${id}`)]] : [];
   return { inline_keyboard: rows };
 }
@@ -56,12 +57,13 @@ export async function linkCustomer(from: number, name: string, username: string,
   return { ok: r.length > 0, id, list: r.length ? await schedule(id) : "" };
 }
 
-/** Tells staff that a customer says a month was paid by SBP, with buttons to confirm or deny it. */
+/** Tells staff that a customer says a payment was sent by SBP, with buttons to confirm or deny it. Payment 0 is the 50% up front. */
 export async function announceClaim(id: number, n: number, receipt?: File) {
   const sql = await db();
-  const [p] = await sql`select o.details, p.amount, p.due::text, p.claim_file from payments p join orders o on o.id = p.order_id where p.order_id = ${id} and p.n = ${n}`;
+  const [p] = n ? await sql`select o.details, p.amount, p.due::text, p.claim_file from payments p join orders o on o.id = p.order_id where p.order_id = ${id} and p.n = ${n}`
+    : (await sql`select details, total, down_claim_file as claim_file from orders where id = ${id}`).map((o) => ({ ...o, amount: plan(o.total).down }) as any);
   const { currency } = await getSettings(), d = p.details;
-  const text = `📲 <b>${esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "))}</b> SBP orqali to'ladim dedi.\n№${id}, ${n}-oy (${day(p.due)}): <b>${money(p.amount, currency)}</b>\nTelefoni: ${esc(d.phone)}\n\nChekning o'ziga ishonmang: pul bankka tushganini tekshirib, keyin tasdiqlang.`;
+  const text = `📲 <b>${esc([d.last_name, d.first_name, d.middle_name].filter(Boolean).join(" "))}</b> SBP orqali to'ladim dedi.\n№${id}, ${n ? `${n}-oy (${day(p.due)})` : "boshlang'ich to'lov (50%)"}: <b>${money(p.amount, currency)}</b>\nTelefoni: ${esc(d.phone)}\n\nChekning o'ziga ishonmang: pul bankka tushganini tekshirib, keyin tasdiqlang.`;
   const reply_markup = { inline_keyboard: [[btn("✅ Pul keldi", `month:${id}:${n}`), btn("❌ Pul kelmadi", `nopay:${id}:${n}`)]] };
   let [kind, file] = receipt ? [receipt.type === "application/pdf" ? "document" : "photo", ""] : (p.claim_file ?? ":").split(":");
   // The receipt is uploaded once; everybody after the first gets it by its Telegram id.
@@ -75,15 +77,17 @@ export async function announceClaim(id: number, n: number, receipt?: File) {
       form.set(kind, receipt!, kind === "photo" ? "chek.jpg" : "chek.pdf");
       const m = await tg(method, form);
       file = (kind === "photo" ? m.photo?.at(-1)?.file_id : m.document?.file_id) ?? "";
-      if (file) await sql`update payments set claim_file = ${`${kind}:${file}`} where order_id = ${id} and n = ${n}`;
+      const saved = `${kind}:${file}`;
+      if (file) await (n ? sql`update payments set claim_file = ${saved} where order_id = ${id} and n = ${n}` : sql`update orders set down_claim_file = ${saved} where id = ${id}`);
     } catch (e) { console.error((e as Error).message); }
   }
 }
 
-/** Staff did not find the money: the month is open again and the customer is told. */
+/** Staff did not find the money: the payment is open again and the customer is told. */
 export async function denyClaim(id: number, n: number) {
   const sql = await db();
-  const [p] = await sql`update payments p set claimed_at = null, claim_file = null from orders o where o.id = p.order_id and p.order_id = ${id} and p.n = ${n}
+  const [p] = !n ? await sql`update orders set down_claimed_at = null, down_claim_file = null where id = ${id} and status = 'confirmed' and down_claimed_at is not null returning tg_id::text`
+    : await sql`update payments p set claimed_at = null, claim_file = null from orders o where o.id = p.order_id and p.order_id = ${id} and p.n = ${n}
     and p.paid_at is null and p.claimed_at is not null returning o.tg_id::text`;
   if (!p) return { changed: false, notified: false };
   const { phone } = await getSettings();
@@ -120,7 +124,7 @@ export async function act(id: number, action: Action, method: PayMethod = "cash"
 
   // The status guard makes a second tap, or a tap by another cashier, a no-op.
   const done = await sql.begin(async (tx) => {
-    const [o] = await tx`update orders set status = ${to} ${action === "down" || action === "deliver" ? tx`, sold_at = now()` : tx``} where id = ${id} and status in ${tx(from)}
+    const [o] = await tx`update orders set status = ${to} ${action === "down" || action === "deliver" ? tx`, sold_at = now()` : action === "reject" ? tx`, down_claimed_at = null, down_claim_file = null` : tx``} where id = ${id} and status in ${tx(from)}
       ${action === "down" ? tx`and pay_type = 'installment'` : action === "deliver" ? tx`and pay_type = 'cash'` : tx``}
       returning tg_id::text, pay_type, total, details`;
     if (o && action === "down") {
@@ -134,22 +138,24 @@ export async function act(id: number, action: Action, method: PayMethod = "cash"
     return { changed: false, notified: false, status: o?.status, pay: o?.pay_type };
   }
 
-  const { currency } = await getSettings();
+  const { currency, sbp_phone } = await getSettings();
   const m = (n: number) => money(n, currency);
   const inst = done.pay_type === "installment";
   let notified = false;
   if (action === "approve")
     notified = await tell(done.tg_id, inst
-      ? `✅ №${id} arizangiz ma'qullandi. Boshlang'ich to'lov: ${m(plan(done.total).down)}, naqd yoki karta orqali.\n\n✅ Заявка №${id} одобрена. Первый взнос: ${m(plan(done.total).down)}, наличными или картой.`
-      : `✅ №${id} buyurtmangiz tasdiqlandi.\n✅ Заказ №${id} подтверждён.`);
+      ? `✅ №${id} arizangiz ma'qullandi. Boshlang'ich to'lov: ${m(plan(done.total).down)}, ${sbp_phone ? "naqd, karta yoki SBP orqali. SBP uchun pastdagi tugmani bosing va chekni shu yerda yuboring" : "naqd yoki karta orqali"}.\n\n✅ Заявка №${id} одобрена. Первый взнос: ${m(plan(done.total).down)}, ${sbp_phone ? "наличными, картой или по СБП. Для СБП нажмите кнопку ниже и там же отправьте чек" : "наличными или картой"}.`
+      : `✅ №${id} buyurtmangiz tasdiqlandi.\n✅ Заказ №${id} подтверждён.`,
+      inst && sbp_phone ? { inline_keyboard: [[{ text: "📲 SBP orqali to'lash / Оплатить по СБП", web_app: { url: `${site()}/?pay=${id}` } }]] } : undefined);
   if (action === "reject") notified = await tell(done.tg_id, inst ? `❌ №${id} arizangiz rad etildi.\n❌ Заявка №${id} отклонена.` : `❌ №${id} buyurtmangiz bekor qilindi.\n❌ Заказ №${id} отменён.`);
   if (action === "deliver") notified = await tell(done.tg_id, `🎉 №${id} buyurtmangiz topshirildi. Rahmat!\n🎉 Заказ №${id} выдан. Спасибо!`);
   if (action === "down") notified = await announceDebt(id);
   return { changed: true, notified, status: to, pay: done.pay_type };
 }
 
-/** Records one monthly payment. The order closes itself when nothing is left to pay. */
+/** Records one monthly payment, or the 50% up front when `n` is 0. The order closes itself when nothing is left to pay. */
 export async function payMonth(id: number, n: number, method: PayMethod) {
+  if (!n) return act(id, "down", method);
   const sql = await db();
   const r = await sql.begin(async (tx) => {
     const [p] = await tx`update payments set paid_at = now(), method = ${method} where order_id = ${id} and n = ${n} and paid_at is null returning amount`;

@@ -108,7 +108,7 @@ export type Settings = { currency: string; phone: string; pickup_address: string
 export type OrderItem = { id: number; name: string; color?: Color | ""; origin?: Origin | ""; price: number; qty: number };
 export type Order = {
   id: number; pay_type: PayType; items: OrderItem[]; total: number; details: Record<string, string>;
-  status: Status; created_at: string; tg_name?: string; tg_username?: string; payments: Payment[]; imeis?: string[]; link?: string | null;
+  status: Status; created_at: string; tg_name?: string; tg_username?: string; payments: Payment[]; /** The customer says the first payment was sent by SBP. */ down_claimed?: boolean; imeis?: string[]; link?: string | null;
 };
 
 /** 50% up front; the remainder in three payments, with rounding absorbed by the last one. */

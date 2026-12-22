@@ -7,7 +7,7 @@ import { dayText, useApp, useCopy } from "./ui";
 
 type Due = { n: number; due: string; amount: number; claimed: boolean; phone: string; bank: string; name: string };
 
-/** One monthly payment by SBP: where to send it, how much, and "I have paid". */
+/** One payment by SBP: where to send it, how much, and "I have paid". */
 export function PayBox({ id, onPaid }: { id: number; onPaid: () => void }) {
   const { t, settings, toast } = useApp();
   const copy = useCopy();
@@ -41,7 +41,7 @@ export function PayBox({ id, onPaid }: { id: number; onPaid: () => void }) {
   return (
     <div className="stack">
       {row(t.sbpPhone, p.phone, p.phone.replace(/[^+\d]/g, ""))}
-      {row(`${t.sbpSum}, ${dayText(p.due)}`, money(p.amount, settings.currency), String(p.amount))}
+      {row(`${t.sbpSum}, ${p.n ? dayText(p.due) : t.first50}`, money(p.amount, settings.currency), String(p.amount))}
       <div className="lines sm"><div><span>{t.sbpBank}</span><span>{p.bank}</span></div><div><span>{t.sbpName}</span><span>{p.name}</span></div></div>
       <ol className="steps sm"><li>{t.sbp1}</li><li>{t.sbp2}</li><li>{t.sbp3}</li></ol>
       <label className="btn s alt"><Paperclip size={18} aria-hidden /><span className="cut">{receipt ? receipt.name : t.sbpFile}</span>

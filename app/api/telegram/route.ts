@@ -62,7 +62,7 @@ async function onMessage(text: string, user: TgUser, chat: number, host: string)
 async function onButton(q: any) {
   const answer = (text: string) => tg("answerCallbackQuery", { callback_query_id: q.id, text });
   if (!(await staffOf(q.from.id))) return answer("Bu tugma faqat do'kon xodimlari uchun");
-  const m = /^(approve|reject|down|deliver):(\d{1,9})(?::(cash|card))?$/.exec(q.data ?? "");
+  const m = /^(approve|reject|down|deliver):(\d{1,9})(?::(cash|card|sbp))?$/.exec(q.data ?? "");
   const month = /^(month|nopay):(\d{1,9}):(\d{1,2})$/.exec(q.data ?? "");
   if (month) {
     const [id, n, paid] = [Number(month[2]), Number(month[3]), month[1] === "month"];

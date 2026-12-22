@@ -52,6 +52,9 @@ async function init() {
     // The receipt itself stays in Telegram: "photo:<file_id>" or "document:<file_id>".
     await tx`alter table payments add column if not exists claim_file text`;
     await tx`alter table orders add column if not exists reminded_on date`;
+    // The same for the 50% up front, which has no payments row until staff confirm it.
+    await tx`alter table orders add column if not exists down_claimed_at timestamptz`;
+    await tx`alter table orders add column if not exists down_claim_file text`;
     await tx`create table if not exists units (
       id serial primary key, imei text not null unique, brand text not null, model text not null, note text not null default '',
       added_at timestamptz not null default now(), sold_at timestamptz, order_id integer references orders(id) on delete set null,
