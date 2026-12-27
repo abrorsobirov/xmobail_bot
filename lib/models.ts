@@ -79,7 +79,12 @@ const SAMSUNG: Model[] = [
     ["Galaxy A72", 2021, 77.4, 165, 8.4, 6.7, 64, "a52", OLD, "purple:c3b5e4 blue:a9c8ee black:2a2b2e white:f0f0ee"], ["Galaxy A52", 2021, 75.1, 159.9, 8.4, 6.5, 64, "a52", OLD, "purple:c3b5e4 blue:a9c8ee black:2a2b2e white:f0f0ee"], ["Galaxy A32", 2021, 73.6, 158.9, 8.4, 6.4, 64, "sep3", LOW, "purple:c3b5e4 blue:a9c8ee black:2a2b2e white:f0f0ee"], ["Galaxy A12", 2020, 75.8, 164, 8.9, 6.5, 48, "a52", LOW, "black:25262a white:f0f0ee blue:3a62b0 red:a7202c"],
     ["Galaxy A71", 2020, 76, 163.6, 7.7, 6.7, 64, "a52", OLD, "black:26272b silver:cfd2d8 blue:8fb6de"], ["Galaxy A51", 2020, 73.6, 158.5, 7.9, 6.5, 48, "a52", OLD, "black:26272b white:eeeeec blue:7fa8d8 pink:eec5cf"]]),
 ];
-export const MODELS = [...APPLE, ...SAMSUNG];
+/** The models on the page: 50 are enough for now (Abror). The others above stay drawn and measured; add a name here to show one. */
+const SHOWN = new Set([
+  ...["18 Pro Max", "18 Pro", "Duo", "17 Pro Max", "17 Pro", "Air", "17", "16 Pro Max", "16 Pro", "16 Plus", "16", "16e", "15 Pro Max", "15 Pro", "15 Plus", "15", "14 Pro Max", "14 Pro", "14", "13 Pro Max", "13 Pro", "13", "12 Pro", "12", "11"].map((n) => `iPhone ${n}`),
+  ...["S26 Ultra", "S26+", "S26", "S25 Ultra", "S25+", "S25", "S24 Ultra", "S24", "S23 Ultra", "S23", "S22 Ultra", "Z Fold8", "Z Fold7", "Z Fold6", "Z Flip8", "Z Flip7", "Z Flip6", "A57", "A37", "A56", "A36", "A17", "A55", "A35", "A16"].map((n) => `Galaxy ${n}`),
+]);
+export const MODELS = [...APPLE, ...SAMSUNG].filter((m) => SHOWN.has(m.name));
 export const modelsOf = (brand: Model["brand"]) => MODELS.filter((m) => m.brand === brand);
 
 const words = (s: string) => s.toLowerCase().replace(/\+/g, " plus").replace(/[()]/g, " ").replace(/\b(samsung|apple|5g|4g|lte)\b/g, " ").replace(/\bfold (\d)/, "fold$1").replace(/\bflip (\d)/, "flip$1").replace(/\bse\s+(2nd|3rd) gen\b/, (_, n) => `se ${n === "2nd" ? 2020 : 2022}`).split(/\s+/).filter(Boolean);

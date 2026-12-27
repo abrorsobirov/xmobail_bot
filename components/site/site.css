@@ -29,12 +29,12 @@ html:not(.tg){scroll-behavior:smooth}
 @media(max-width:560px){.wide{display:none}.slim{display:inline}}
 
 .site .hero{padding:0 0 clamp(36px,5vw,60px);min-height:min(100svh - 56px,980px);display:flex;flex-direction:column;justify-content:flex-end}
-.open{flex:1;min-height:clamp(330px,54vh,640px);position:relative}.open canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;touch-action:pan-y;cursor:grab}.open.ready canvas{animation:lights 1.5s cubic-bezier(.16,1,.3,1) forwards}
-@media(prefers-reduced-motion:reduce){.open.ready canvas{opacity:1}html:not(.tg){scroll-behavior:auto}}
+.open{flex:1;min-height:clamp(330px,54vh,640px);position:relative}.open img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:lights 1.5s cubic-bezier(.16,1,.3,1) forwards}
+@media(prefers-reduced-motion:reduce){html:not(.tg){scroll-behavior:auto}}
 @keyframes lights{0%{opacity:0;filter:brightness(.1)}30%{opacity:1;filter:brightness(.25)}100%{opacity:1;filter:none}}
 .hero .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:28px 48px;flex-wrap:wrap}.hero h1{max-width:11.5em}
 .offer{display:flex;align-items:center;gap:20px;background:#2a2a2d;border-radius:34px;padding:10px 10px 10px 26px;font-size:15px;line-height:1.35}.offer p{max-width:17em}
-@media(max-width:560px){.open{min-height:min(300px,44svh)}.hero h1{font-size:clamp(38px,11.4vw,50px)}.offer{width:100%;flex-direction:column;align-items:stretch;gap:14px;padding:18px 14px 14px;text-align:center;border-radius:30px}.offer p{max-width:none}}
+@media(max-width:560px){.open{min-height:min(300px,44svh);overflow:hidden}.open img{transform:scale(1.2)}.hero h1{font-size:clamp(38px,11.4vw,50px)}.offer{width:100%;flex-direction:column;align-items:stretch;gap:14px;padding:18px 14px 14px;text-align:center;border-radius:30px}.offer p{max-width:none}}
 
 .vw{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 .stage{position:relative;height:clamp(440px,64vh,680px);border-radius:30px;background:#000;overflow:hidden}

@@ -13,11 +13,10 @@ type Way = (typeof VIEWS)[number] | "";
 const START = { Apple: "iphone-15-pro", Samsung: "galaxy-s26-ultra" };
 
 /** A canvas with a phone in it. The 3D code is fetched only when the canvas comes near the screen, and draws only while it is on it. */
-export function useStage(options: { sign?: boolean }, first: (s: Stage) => void, manual?: () => void) {
+export function useStage(first: (s: Stage) => void, manual?: () => void) {
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<Stage>(undefined), start = useRef(first), hand = useRef(manual);
   start.current = first; hand.current = manual;
   const [state, setState] = useState<"wait" | "ready" | "fail">("wait");
-  const sign = !!options.sign;
   useEffect(() => {
     const c = canvas.current!;
     let dead = false, asked = false, on = false;
@@ -26,9 +25,10 @@ export function useStage(options: { sign?: boolean }, first: (s: Stage) => void,
       if (!on || asked) return;
       asked = true;
       try {
-        const { createStage } = await import("@/lib/phone3d");
+        const { createStage, loadArt } = await import("@/lib/phone3d");
+        await loadArt();
         if (dead) return;
-        const s = createStage(c, { sign, onManual: () => hand.current?.() });
+        const s = createStage(c, { onManual: () => hand.current?.() });
         stage.current = s; start.current(s); s.visible(on); setState("ready");
       } catch { if (!dead) setState("fail"); }
     }, { rootMargin: "200px" });
@@ -40,7 +40,7 @@ export function useStage(options: { sign?: boolean }, first: (s: Stage) => void,
     const up = () => { from = undefined; };
     c.addEventListener("pointerdown", down); c.addEventListener("pointermove", move); c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
     return () => { dead = true; seen.disconnect(); fit.disconnect(); for (const [k, f] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up]] as const) c.removeEventListener(k, f as EventListener); stage.current?.free(); stage.current = undefined; };
-  }, [sign]);
+  }, []);
   return { canvas, stage, state };
 }
 
@@ -50,7 +50,7 @@ export function Viewer({ brand, lang, currency, offers, bot }: { brand: Model["b
   const m = all.find((x) => x.id === id)!, offer = offers[id], strip = useRef<HTMLDivElement>(null), series = useRef<HTMLDivElement>(null);
   // The chosen series may start beyond the edge of a phone's screen.
   useEffect(() => { const box = series.current!, on = box.querySelector<HTMLElement>("[aria-pressed=true]")!; box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; }, []);
-  const { canvas, stage, state } = useStage({}, (s) => { s.look("back"); s.show(m, m.shades[shade][1]); }, () => { setWay(""); setTurned(true); });
+  const { canvas, stage, state } = useStage((s) => { s.look("back"); s.show(m, m.shades[shade][1]); }, () => { setWay(""); setTurned(true); });
   const pick = (x: Model) => {
     setId(x.id); setShade(0); setGroup(x.group);
     stage.current?.show(x, x.shades[0][1]);
