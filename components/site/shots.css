@@ -1,0 +1,8 @@
+/* Large pictures of the phones on black, above each brand's 3D viewer. */
+.shots{display:grid;gap:18px;margin-bottom:clamp(30px,4vw,54px)}
+.shots figure{background:#000;border-radius:30px;overflow:hidden;display:flex;flex-direction:column}
+.shots img{width:100%;height:auto;flex:1;min-height:0;object-fit:cover}
+.shots figcaption{padding:16px 24px 22px;font-size:17px;color:#a1a1a6}.shots b{color:#f5f5f7;font-weight:650}
+@media(min-width:900px){.shots{grid-template-columns:3fr 2fr}.shots img{height:clamp(380px,42vw,520px);flex:none}}
+.shots figure:first-child img{mask-image:linear-gradient(#000 62%,#0000 98%)}
+.black .shots figure{border-radius:0}.black .shots figcaption{padding-inline:0;text-align:center}

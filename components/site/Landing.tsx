@@ -6,6 +6,7 @@ import { isModel, MODELS } from "@/lib/models";
 import { BOT, type Product, type Settings } from "@/lib/shared";
 import { SHOP, SITE } from "@/lib/site-text";
 import { Calc, Docs, Opening } from "./Parts";
+import { Shots } from "./Shots";
 import { Viewer, type Offer } from "./Viewer";
 import "./site.css";
 
@@ -55,11 +56,13 @@ export async function Landing({ lang }: { lang: Lang }) {
 
         <section className="grey" id="apple"><div className="wrap">
           <div className="head"><h2>{t.apple}</h2><p>{t.appleSub}</p></div>
+          <Shots brand="Apple" lang={lang} />
           <Viewer brand="Apple" lang={lang} currency={currency} offers={offers} bot={bot} />
         </div></section>
 
         <section className="black" id="samsung"><div className="wrap">
           <div className="head mid"><h2>{t.samsung}</h2><p>{t.samsungSub}</p></div>
+          <Shots brand="Samsung" lang={lang} />
           <Viewer brand="Samsung" lang={lang} currency={currency} offers={offers} bot={bot} />
           <p className="fine">{t.art}</p>
         </div></section>

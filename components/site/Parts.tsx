@@ -3,15 +3,10 @@ import { useState } from "react";
 import { Camera, Contact, FileText, IdCard, MapPin, ScanFace, Stamp } from "lucide-react";
 import { CITIZENSHIPS, money, needsPatent, plan } from "@/lib/shared";
 import type { Lang } from "@/lib/i18n";
-import { MODELS } from "@/lib/models";
 import { SITE } from "@/lib/site-text";
-import { useStage } from "./Viewer";
 
 /** The opening picture: a phone on its side in front of the shop's X. */
-export function Opening({ label }: { label: string }) {
-  const { canvas, state } = useStage({ sign: true }, (s) => { const m = MODELS.find((x) => x.id === "iphone-18-pro")!; s.show(m, m.shades[0][1]); });
-  return <div className={`open ${state}`}><canvas ref={canvas} role="img" aria-label={label} /></div>;
-}
+export const Opening = ({ label }: { label: string }) => <div className="open"><img src="/site/shots/opening.webp" alt={label} width={1700} height={1000} fetchPriority="high" /></div>;
 
 export function Calc({ lang, currency }: { lang: Lang; currency: string }) {
   const t = SITE[lang], [price, setPrice] = useState(60000), p = plan(price);
