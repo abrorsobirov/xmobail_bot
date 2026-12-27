@@ -23,7 +23,7 @@ html:not(.tg){scroll-behavior:smooth}
 
 .site .top{position:sticky;top:0;z-index:4;background:#000000eb;backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6)}
 .top>div{width:min(1180px,100% - 32px);margin:auto;height:56px;display:flex;align-items:center;gap:20px}
-.site .name{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:700;letter-spacing:-.02em;color:#fff;text-decoration:none;min-height:44px}.name svg{width:24px;fill:#fff}
+.site .name{display:flex;align-items:center;font-size:22px;font-weight:700;letter-spacing:-.02em;color:#fff;text-decoration:none;min-height:44px}.name span{white-space:nowrap}.name svg{display:inline;height:.78em;width:auto;margin-right:.09em;vertical-align:baseline;fill:#fff}
 .top nav{display:flex;gap:28px;margin:0 auto;font-size:14px}.site .top nav a,.site .lng{color:#d2d2d7;text-decoration:none;transition:color .2s;font-size:14px;display:flex;align-items:center;min-height:44px}
 @media(max-width:860px){.top nav{display:none}.lng{margin-left:auto}}
 @media(max-width:560px){.wide{display:none}.slim{display:inline}}
