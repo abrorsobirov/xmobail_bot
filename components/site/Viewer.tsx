@@ -46,11 +46,11 @@ export function useStage(options: { sign?: boolean }, first: (s: Stage) => void,
 
 export function Viewer({ brand, lang, currency, offers, bot }: { brand: Model["brand"]; lang: Lang; currency: string; offers: Record<string, Offer>; bot: string }) {
   const t = SITE[lang], all = useMemo(() => modelsOf(brand), [brand]);
-  const [id, setId] = useState(START[brand]), [shade, setShade] = useState(0), [way, setWay] = useState<Way>("back"), [group, setGroup] = useState(() => all.find((m) => m.id === START[brand])!.group);
+  const [id, setId] = useState(START[brand]), [shade, setShade] = useState(0), [way, setWay] = useState<Way>("back"), [turned, setTurned] = useState(false), [group, setGroup] = useState(() => all.find((m) => m.id === START[brand])!.group);
   const m = all.find((x) => x.id === id)!, offer = offers[id], strip = useRef<HTMLDivElement>(null), series = useRef<HTMLDivElement>(null);
   // The chosen series may start beyond the edge of a phone's screen.
   useEffect(() => { const box = series.current!, on = box.querySelector<HTMLElement>("[aria-pressed=true]")!; box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; }, []);
-  const { canvas, stage, state } = useStage({}, (s) => { s.look("back"); s.show(m, m.shades[shade][1]); }, () => setWay(""));
+  const { canvas, stage, state } = useStage({}, (s) => { s.look("back"); s.show(m, m.shades[shade][1]); }, () => { setWay(""); setTurned(true); });
   const pick = (x: Model) => {
     setId(x.id); setShade(0); setGroup(x.group);
     stage.current?.show(x, x.shades[0][1]);
@@ -64,8 +64,21 @@ export function Viewer({ brand, lang, currency, offers, bot }: { brand: Model["b
       <div className="stage">
         <canvas ref={canvas} role="img" aria-label={`${m.name}, ${colorName(m.shades[shade][0], lang)}, 3D`} />
         {state !== "ready" && <img className="still" src={`/site/m/${m.id}.webp`} alt="" width={360} height={380} />}
-        {state === "ready" && <p className="hint" aria-hidden><Rotate3d size={18} />{t.drag}</p>}
+        {state === "ready" && <p className={`hint${turned ? " gone" : ""}`} aria-hidden><Rotate3d size={18} />{t.drag}</p>}
         {state === "fail" && <p className="hint" role="status">{t.no3d}</p>}
+      </div>
+      <div className="pickm">
+        <div className="tabsm" ref={series} role="group" aria-label={t.series}>
+          {groups.map((g) => <button key={g} aria-pressed={g === group} onClick={() => { setGroup(g); strip.current?.scrollTo({ left: 0 }); }}>{brand === "Apple" ? (g === "SE" ? "SE, 8, 7" : `iPhone ${g}`) : g}</button>)}
+        </div>
+        <div className="strip" ref={strip} role="group" aria-label={t.models}>
+          {all.filter((x) => x.group === group).map((x) => (
+            <button key={x.id} aria-pressed={x.id === id} onClick={() => pick(x)}>
+              <img src={`/site/m/${x.id}.webp`} alt="" width={360} height={380} loading="lazy" />
+              <span>{x.name.replace(/^Galaxy /, "")}</span>{offers[x.id] && <em>{t.inShop}</em>}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="side">
         <h3 aria-live="polite">{m.name}</h3>
@@ -85,19 +98,6 @@ export function Viewer({ brand, lang, currency, offers, bot }: { brand: Model["b
         <div className="deal">
           {offer ? <p><b>{t.inShop}.</b> {t.cash} {money(offer.cash, currency)}. {t.inst} {money(plan(offer.inst).down, currency)} + {money(plan(offer.inst).monthly, currency)} × 3</p> : <p>{t.ask}</p>}
           <a className="cta" href={bot}>{t.order}</a>
-        </div>
-      </div>
-      <div className="pickm">
-        <div className="tabsm" ref={series} role="group" aria-label={t.series}>
-          {groups.map((g) => <button key={g} aria-pressed={g === group} onClick={() => { setGroup(g); strip.current?.scrollTo({ left: 0 }); }}>{brand === "Apple" ? (g === "SE" ? "SE, 8, 7" : `iPhone ${g}`) : g}</button>)}
-        </div>
-        <div className="strip" ref={strip} role="group" aria-label={t.models}>
-          {all.filter((x) => x.group === group).map((x) => (
-            <button key={x.id} aria-pressed={x.id === id} onClick={() => pick(x)}>
-              <img src={`/site/m/${x.id}.webp`} alt="" width={360} height={380} loading="lazy" />
-              <span>{x.name.replace(/^Galaxy /, "")}</span>{offers[x.id] && <em>{t.inShop}</em>}
-            </button>
-          ))}
         </div>
       </div>
     </div>

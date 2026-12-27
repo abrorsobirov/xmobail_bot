@@ -42,7 +42,7 @@ export async function Landing({ lang }: { lang: Lang }) {
         <a className="name" href="#top"><X />xmobail</a>
         <nav><a href="#apple">iPhone</a><a href="#samsung">Samsung</a><a href="#pay">{t.navPay}</a><a href="#docs">{t.navDocs}</a><a href="#contact">{t.navContact}</a></nav>
         <a className="lng" href={lang === "uz" ? "/ru" : "/"} hrefLang={lang === "uz" ? "ru" : "uz"} lang={lang === "uz" ? "ru" : "uz"}>{t.other}</a>
-        <a className="cta s" href={bot}>{t.open}</a>
+        <a className="cta s" href={bot} aria-label={t.open}><span className="wide">{t.open}</span><span className="slim">{t.openShort}</span></a>
       </div></header>
       <main>
         <section className="hero" id="top">
